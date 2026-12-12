@@ -114,7 +114,7 @@ function mapSvg() {
 
 function slotHtml(key, label) {
   const url = draft.images[key];
-  return `<div class="slot"><span>${label}</span><label class="pic">${url ? `<img src="${esc(url)}" alt="">` : 'Add screenshot'}<input type="file" accept="image/png,image/jpeg,image/webp" data-shot="${key}" hidden></label>${url ? `<button type="button" class="x" data-clear-shot="${key}">Remove</button>` : ''}</div>`;
+  return `<div class="slot"><span>${label}</span><label class="pic">${url ? `<img src="${esc(url)}" alt="">` : 'Drop, paste or click'}<input type="file" accept="image/png,image/jpeg,image/webp" data-shot="${key}" hidden></label>${url ? `<button type="button" class="x" data-clear-shot="${key}">Remove</button>` : ''}</div>`;
 }
 
 function showEditor() {
@@ -147,7 +147,7 @@ function showEditor() {
           <span class="label">Clip</span>
           ${isVideoFile ? `<video src="${esc(draft.clip)}" muted loop autoplay playsinline controls></video>` : ''}
           <div class="two">
-            <label class="btn ghost">Upload clip (MP4, under 24 MB)<input type="file" accept="video/mp4,video/webm" id="clip-file" hidden></label>
+            <label class="btn ghost">Upload or drop a clip (MP4, under 24 MB)<input type="file" accept="video/mp4,video/webm" id="clip-file" hidden></label>
             <label class="field" style="margin:0"><input data-k="clip" placeholder="or paste a YouTube link" value="${isVideoFile ? '' : esc(draft.clip)}"></label>
           </div>
           <div class="progress" id="clip-progress" hidden><span></span></div>
@@ -358,31 +358,80 @@ root.addEventListener('change', async (e) => {
   if (!draft) return;
   if (t.dataset.k === 'agent') { readForm(); draft.ability = ''; showEditor(); return; }
   if (t.dataset.k === 'map') { readForm(); showEditor(); return; }
-  if (t.id === 'clip-file' && t.files[0]) {
-    readForm();
-    const bar = document.getElementById('clip-progress');
-    bar.hidden = false;
-    try {
-      draft.clip = await upload(t.files[0], (p) => { bar.firstElementChild.style.width = p * 100 + '%'; });
-      showEditor();
-    } catch (err) {
-      bar.hidden = true;
-      document.getElementById('err').textContent = err.message;
-    }
+  if (t.id === 'clip-file' && t.files[0]) { addClip(t.files[0]); return; }
+  if (t.dataset.shot && t.files[0]) addShot(t.dataset.shot, t.files[0]);
+});
+
+async function addClip(file) {
+  if (!file.type.startsWith('video/')) return;
+  readForm();
+  const bar = document.getElementById('clip-progress');
+  bar.hidden = false;
+  try {
+    draft.clip = await upload(file, (p) => { bar.firstElementChild.style.width = p * 100 + '%'; });
+    showEditor();
+  } catch (err) {
+    bar.hidden = true;
+    document.getElementById('err').textContent = err.message;
+  }
+}
+
+async function addShot(key, file) {
+  if (!file.type.startsWith('image/')) return;
+  readForm();
+  key = key || ['stand', 'aim', 'land'].find((k) => !draft.images[k]);
+  if (!key) {
+    document.getElementById('err').textContent = 'All 3 screenshot boxes are full. Remove one first, or drop onto the box you want to replace.';
     return;
   }
-  if (t.dataset.shot && t.files[0]) {
-    readForm();
-    const key = t.dataset.shot;
-    t.closest('.pic').firstChild.textContent = 'Uploading…';
-    try {
-      draft.images[key] = await upload(t.files[0]);
-      showEditor();
-    } catch (err) {
-      document.getElementById('err').textContent = err.message;
-    }
+  const pic = document.querySelector(`[data-shot="${key}"]`).closest('.pic');
+  pic.firstChild.textContent = 'Uploading…';
+  try {
+    draft.images[key] = await upload(file);
+    showEditor();
+  } catch (err) {
+    document.getElementById('err').textContent = err.message;
   }
+}
+
+function dropFiles(files, target) {
+  const list = [...files];
+  const slot = target && target.closest('.slot');
+  const shotKey = slot ? slot.querySelector('[data-shot]').dataset.shot : '';
+  const video = list.find((f) => f.type.startsWith('video/'));
+  if (video) addClip(video);
+  list.filter((f) => f.type.startsWith('image/')).slice(0, 3).reduce((chain, f, i) => chain.then(() => addShot(i === 0 ? shotKey : '', f)), Promise.resolve());
+}
+
+root.addEventListener('dragover', (e) => {
+  if (!draft || !e.dataTransfer.types.includes('Files')) return;
+  e.preventDefault();
+  document.querySelectorAll('.drop-on').forEach((el) => el.classList.remove('drop-on'));
+  const zone = e.target.closest('.pic') || e.target.closest('.clip-box') || document.getElementById('ed');
+  if (zone) zone.classList.add('drop-on');
 });
+
+root.addEventListener('dragleave', (e) => {
+  if (!e.relatedTarget || !root.contains(e.relatedTarget)) document.querySelectorAll('.drop-on').forEach((el) => el.classList.remove('drop-on'));
+});
+
+root.addEventListener('drop', (e) => {
+  if (!draft) return;
+  e.preventDefault();
+  document.querySelectorAll('.drop-on').forEach((el) => el.classList.remove('drop-on'));
+  dropFiles(e.dataTransfer.files, e.target);
+});
+
+document.addEventListener('paste', (e) => {
+  if (!draft || !e.clipboardData) return;
+  const files = [...e.clipboardData.files].filter((f) => f.type.startsWith('image/') || f.type.startsWith('video/'));
+  if (!files.length) return;
+  e.preventDefault();
+  dropFiles(files, null);
+});
+
+window.addEventListener('dragover', (e) => e.preventDefault());
+window.addEventListener('drop', (e) => e.preventDefault());
 
 root.addEventListener('submit', (e) => {
   if (e.target.id === 'ed') {

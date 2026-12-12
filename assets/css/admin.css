@@ -65,3 +65,5 @@
   .change-line { grid-template-columns: 1fr 1fr; }
   .change-line input[data-k="text"] { grid-column: 1 / -1; }
 }
+.drop-on { outline: 2px dashed var(--green); outline-offset: 4px; }
+.slot .pic.drop-on, .clip-box.drop-on { background: var(--green-bg); }
