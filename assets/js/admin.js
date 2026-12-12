@@ -67,7 +67,7 @@ function showLogin(ready) {
 
 function frame(inner) {
   root.innerHTML = `
-    <div class="ad-top">
+    <div class="admin-top">
       <h1>Admin</h1>
       <div class="right">
         <div class="seg" role="group"><button type="button" data-view="lineups" aria-pressed="${view === 'lineups'}">Lineups</button><button type="button" data-view="tiers" aria-pressed="${view === 'tiers'}">Tier list</button></div>
@@ -83,15 +83,15 @@ function showList() {
   draft = null;
   const list = lineups.filter((l) => !mapFilter || l.map === mapFilter).sort((a, b) => (b.added || '').localeCompare(a.added || ''));
   frame(`
-    <div class="ad-bar">
+    <div class="admin-bar">
       <button type="button" class="btn green" id="new">New lineup</button>
       <select id="map-filter">${options(game.maps.map((m) => m.name), mapFilter, 'All maps')}</select>
       <span class="label">${list.length} lineup${list.length === 1 ? '' : 's'}</span>
     </div>
-    <div class="ad-list">
+    <div class="admin-list">
       ${list.length ? list.map((l) => {
         const a = findAgent(game, l.agent);
-        return `<div class="ad-row">
+        return `<div class="admin-row">
           <img class="agent-face" src="${a ? a.icon : ''}" alt="">
           <span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${esc(l.agent)} · ${esc(l.ability)} · ${esc(l.type)} · ${esc(l.side)} · ${esc(l.map)} · ${esc(l.added || '')}${l.clip ? '' : ' · no clip'}</span></span>
           <span class="acts"><a class="pill" href="/lineup/?id=${encodeURIComponent(l.id)}" target="_blank">View</a><button type="button" class="pill" data-edit="${esc(l.id)}">Edit</button></span>
@@ -123,7 +123,7 @@ function showEditor() {
   const abilities = agent ? agent.abilities.map((a) => a.name) : [];
   const isVideoFile = draft.clip && draft.clip.startsWith('/media/');
   frame(`
-    <div class="ad-bar"><button type="button" class="pill" id="back">‹ All lineups</button><span class="label">${draft.originalId ? 'Editing' : 'New lineup'}</span></div>
+    <div class="admin-bar"><button type="button" class="pill" id="back">‹ All lineups</button><span class="label">${draft.originalId ? 'Editing' : 'New lineup'}</span></div>
     <div class="editor">
       <form class="ed-form" id="ed">
         <div class="two">
