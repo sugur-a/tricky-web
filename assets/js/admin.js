@@ -147,10 +147,11 @@ function showEditor() {
           <span class="label">Clip</span>
           ${isVideoFile ? `<video src="${esc(draft.clip)}" muted loop autoplay playsinline controls></video>` : ''}
           <div class="two">
-            <label class="btn ghost">Upload or drop a clip (MP4, under 24 MB)<input type="file" accept="video/mp4,video/webm" id="clip-file" hidden></label>
+            <label class="btn ghost">Upload or drop a clip<input type="file" accept="video/mp4,video/webm" id="clip-file" hidden></label>
             <label class="field" style="margin:0"><input data-k="clip" placeholder="or paste a YouTube link" value="${isVideoFile ? '' : esc(draft.clip)}"></label>
           </div>
           <div class="progress" id="clip-progress" hidden><span></span></div>
+          <span class="ed-hint" id="clip-note"></span>
           ${draft.clip ? '<button type="button" class="x" id="clear-clip" style="align-self:flex-start;background:none;border:0;color:var(--orange);cursor:pointer;padding:0;font-size:12px">Remove clip</button>' : ''}
         </div>
         <div class="uploads">${slotHtml('stand', 'Where to stand')}${slotHtml('aim', 'Where to aim')}${slotHtml('land', 'Where it lands')}</div>
@@ -362,16 +363,75 @@ root.addEventListener('change', async (e) => {
   if (t.dataset.shot && t.files[0]) addShot(t.dataset.shot, t.files[0]);
 });
 
+const SHRINK_OVER = 8 * 1024 * 1024;
+
+function pickRecorderType() {
+  const types = ['video/mp4;codecs=avc1.4d002a', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+  return types.find((t) => window.MediaRecorder && MediaRecorder.isTypeSupported(t));
+}
+
+// Re-records the clip at a sensible size by playing it into a canvas.
+// Runs in real time, so a 13 second clip takes about 13 seconds.
+function shrinkClip(file, onProgress) {
+  return new Promise((resolve, reject) => {
+    const type = pickRecorderType();
+    if (!type) return reject(new Error("This browser can't shrink clips. Try Chrome or Edge, or export a smaller clip from Medal."));
+    const video = document.createElement('video');
+    video.muted = true;
+    video.playsInline = true;
+    video.src = URL.createObjectURL(file);
+    video.onerror = () => reject(new Error("Couldn't read that video."));
+    video.onloadedmetadata = () => {
+      const scale = Math.min(1, 720 / video.videoHeight);
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round((video.videoWidth * scale) / 2) * 2;
+      canvas.height = Math.round((video.videoHeight * scale) / 2) * 2;
+      const ctx = canvas.getContext('2d');
+      const stream = canvas.captureStream(30);
+      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4000000 });
+      const chunks = [];
+      recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
+      recorder.onstop = () => {
+        URL.revokeObjectURL(video.src);
+        const base = type.split(';')[0];
+        resolve(new File(chunks, 'clip.' + (base === 'video/mp4' ? 'mp4' : 'webm'), { type: base }));
+      };
+      let running = true;
+      const draw = () => {
+        if (!running) return;
+        ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+        onProgress(video.currentTime / video.duration);
+        if (video.requestVideoFrameCallback) video.requestVideoFrameCallback(draw);
+        else requestAnimationFrame(draw);
+      };
+      video.onended = () => {
+        running = false;
+        setTimeout(() => recorder.stop(), 150);
+      };
+      recorder.start(1000);
+      video.play().then(draw).catch(() => reject(new Error("Couldn't play that video to shrink it.")));
+    };
+  });
+}
+
 async function addClip(file) {
   if (!file.type.startsWith('video/')) return;
   readForm();
   const bar = document.getElementById('clip-progress');
+  const note = document.getElementById('clip-note');
   bar.hidden = false;
   try {
+    if (file.size > SHRINK_OVER || !['video/mp4', 'video/webm'].includes(file.type)) {
+      note.textContent = 'Shrinking clip… keep this tab open.';
+      file = await shrinkClip(file, (p) => { bar.firstElementChild.style.width = p * 100 + '%'; note.textContent = `Shrinking clip… ${Math.round(p * 100)}%. Keep this tab open.`; });
+    }
+    note.textContent = `Uploading ${(file.size / 1048576).toFixed(1)} MB…`;
+    bar.firstElementChild.style.width = '0';
     draft.clip = await upload(file, (p) => { bar.firstElementChild.style.width = p * 100 + '%'; });
     showEditor();
   } catch (err) {
     bar.hidden = true;
+    note.textContent = '';
     document.getElementById('err').textContent = err.message;
   }
 }
