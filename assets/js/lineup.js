@@ -1,7 +1,7 @@
 function clipHtml(clip) {
   if (!clip) return '<div class="none">Clip coming soon</div>';
   const yt = clip.match(/(?:youtube\.com\/watch\?v=|youtu\.be\/|youtube\.com\/shorts\/)([\w-]{6,})/);
-  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?loop=1&playlist=${yt[1]}&rel=0" title="Lineup clip" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
+  if (yt) return `<iframe src="https://www.youtube-nocookie.com/embed/${yt[1]}?autoplay=1&mute=1&loop=1&playlist=${yt[1]}&rel=0&playsinline=1&modestbranding=1" title="Lineup clip" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`;
   return `<video src="${esc(clip)}" autoplay muted loop playsinline controls></video>`;
 }
 
