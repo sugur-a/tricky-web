@@ -363,7 +363,8 @@ root.addEventListener('change', async (e) => {
   if (t.dataset.shot && t.files[0]) addShot(t.dataset.shot, t.files[0]);
 });
 
-const SHRINK_OVER = 8 * 1024 * 1024;
+const SHRINK_OVER = 20 * 1024 * 1024;
+const UPLOAD_LIMIT = 24 * 1024 * 1024;
 
 function pickRecorderType() {
   const types = ['video/mp4;codecs=avc1.4d002a', 'video/mp4;codecs=avc1', 'video/mp4', 'video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
@@ -372,7 +373,7 @@ function pickRecorderType() {
 
 // Re-records the clip at a sensible size by playing it into a canvas.
 // Runs in real time, so a 13 second clip takes about 13 seconds.
-function shrinkClip(file, onProgress) {
+function shrinkClip(file, onProgress, bitrateFor) {
   return new Promise((resolve, reject) => {
     const type = pickRecorderType();
     if (!type) return reject(new Error("This browser can't shrink clips. Try Chrome or Edge, or export a smaller clip from Medal."));
@@ -382,13 +383,13 @@ function shrinkClip(file, onProgress) {
     video.src = URL.createObjectURL(file);
     video.onerror = () => reject(new Error("Couldn't read that video."));
     video.onloadedmetadata = () => {
-      const scale = Math.min(1, 720 / video.videoHeight);
+      const scale = Math.min(1, 1080 / video.videoHeight);
       const canvas = document.createElement('canvas');
       canvas.width = Math.round((video.videoWidth * scale) / 2) * 2;
       canvas.height = Math.round((video.videoHeight * scale) / 2) * 2;
       const ctx = canvas.getContext('2d');
       const stream = canvas.captureStream(30);
-      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: 4000000 });
+      const recorder = new MediaRecorder(stream, { mimeType: type, videoBitsPerSecond: bitrateFor(video.duration) });
       const chunks = [];
       recorder.ondataavailable = (e) => e.data.size && chunks.push(e.data);
       recorder.onstop = () => {
@@ -422,8 +423,19 @@ async function addClip(file) {
   bar.hidden = false;
   try {
     if (file.size > SHRINK_OVER || !['video/mp4', 'video/webm'].includes(file.type)) {
-      note.textContent = 'Shrinking clip… keep this tab open.';
-      file = await shrinkClip(file, (p) => { bar.firstElementChild.style.width = p * 100 + '%'; note.textContent = `Shrinking clip… ${Math.round(p * 100)}%. Keep this tab open.`; });
+      // Aim for about 21 MB so there's room under the 24 MB limit, capped at 16 Mbps.
+      let squeeze = 1;
+      const original = file;
+      for (let attempt = 1; attempt <= 3; attempt++) {
+        const label = attempt === 1 ? 'Shrinking clip' : 'Still too big, trying again';
+        file = await shrinkClip(original, (p) => {
+          bar.firstElementChild.style.width = p * 100 + '%';
+          note.textContent = `${label}… ${Math.round(p * 100)}%. Keep this tab open.`;
+        }, (secs) => Math.min(16000000, Math.floor(((21 * 1048576 * 8) / Math.max(secs, 1)) * squeeze)));
+        if (file.size <= UPLOAD_LIMIT) break;
+        squeeze *= 0.75;
+      }
+      if (file.size > UPLOAD_LIMIT) throw new Error('That clip is too long to fit. Trim it to about 15 seconds, or use an Unlisted YouTube link.');
     }
     note.textContent = `Uploading ${(file.size / 1048576).toFixed(1)} MB…`;
     bar.firstElementChild.style.width = '0';
