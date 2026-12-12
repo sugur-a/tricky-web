@@ -5,3 +5,7 @@ wrangler.jsonc
 tools
 README.md
 CONTENT.md
+src
+node_modules
+.wrangler
+.dev.vars

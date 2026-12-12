@@ -9,6 +9,7 @@ HEAD = '''<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#0b0c0e">
+{robots}
 <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -33,7 +34,8 @@ for src in sorted(SRC.glob('*.html')):
     fields = dict(line.split(': ', 1) for line in meta.strip().splitlines())
     css = ''.join(f'<link rel="stylesheet" href="/assets/css/{c}.css">\n' for c in fields.get('css', '').split() if c)
     js = ''.join(f'<script src="/assets/js/{j}.js"></script>\n' for j in fields.get('js', '').split() if j)
-    out = HEAD.format(title=fields['title'], desc=fields['desc'], page=fields['page'], css=css, js=js, body=body.strip())
+    robots = '<meta name="robots" content="noindex">' if fields.get('noindex') else ''
+    out = HEAD.format(robots=robots, title=fields['title'], desc=fields['desc'], page=fields['page'], css=css, js=js, body=body.strip())
     dest = ROOT / fields['path']
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(out)

@@ -78,7 +78,7 @@ async function loadGame() {
 }
 
 async function loadData(name) {
-  const r = await fetch(`/data/${name}.json`);
+  const r = await fetch(`/api/${name}`);
   return r.json();
 }
 

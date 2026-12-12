@@ -1,0 +1,221 @@
+// Server side of tricky.gg. Static pages come from ASSETS; this handles
+// the admin login, saving lineups and the tier list, and uploaded media.
+
+const SESSION_DAYS = 30;
+const MAX_UPLOAD = 24 * 1024 * 1024;
+const MEDIA_TYPES = {
+  'video/mp4': 'mp4',
+  'video/webm': 'webm',
+  'image/webp': 'webp',
+  'image/png': 'png',
+  'image/jpeg': 'jpg'
+};
+
+function json(data, status = 200, extra = {}) {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', ...extra }
+  });
+}
+
+function fail(message, status = 400) {
+  return json({ error: message }, status);
+}
+
+const enc = new TextEncoder();
+
+async function hmac(secret, text) {
+  const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sig = await crypto.subtle.sign('HMAC', key, enc.encode(text));
+  return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function sameText(a, b) {
+  if (a.length !== b.length) return false;
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
+  return diff === 0;
+}
+
+function cookie(request, name) {
+  const raw = request.headers.get('cookie') || '';
+  const hit = raw.split(/;\s*/).find((c) => c.startsWith(name + '='));
+  return hit ? hit.slice(name.length + 1) : '';
+}
+
+async function isAdmin(request, env) {
+  if (!env.ADMIN_PASSWORD) return false;
+  const value = cookie(request, 'tricky_admin');
+  const [exp, sig] = value.split('.');
+  if (!exp || !sig || Number(exp) < Date.now()) return false;
+  return sameText(sig, await hmac(env.ADMIN_PASSWORD, 'admin:' + exp));
+}
+
+async function readStored(env, key, fallbackPath, request) {
+  const stored = await env.STORE.get(key, 'json');
+  if (stored) return stored;
+  const res = await env.ASSETS.fetch(new Request(new URL(fallbackPath, request.url)));
+  return res.ok ? res.json() : null;
+}
+
+function cleanLineup(input) {
+  const text = (v, max = 200) => String(v || '').trim().slice(0, max);
+  const point = (p) => (Array.isArray(p) && p.length === 2 ? p.map((n) => Math.min(1, Math.max(0, Number(n) || 0))) : null);
+  const l = {
+    id: text(input.id, 80).toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, ''),
+    agent: text(input.agent, 40),
+    ability: text(input.ability, 60),
+    type: ['Lineup', 'Setup', 'One-way', 'Spot'].includes(input.type) ? input.type : 'Lineup',
+    map: text(input.map, 40),
+    side: input.side === 'Defense' ? 'Defense' : 'Attack',
+    title: text(input.title, 90),
+    stand: point(input.stand),
+    land: point(input.land),
+    steps: [0, 1, 2].map((i) => text((input.steps || [])[i], 160)),
+    throw: text(input.throw, 40),
+    charge: text(input.charge, 40),
+    clip: text(input.clip, 300),
+    images: {
+      stand: text((input.images || {}).stand, 300),
+      aim: text((input.images || {}).aim, 300),
+      land: text((input.images || {}).land, 300)
+    },
+    tags: Array.isArray(input.tags) ? input.tags.map((t) => text(t, 30)).filter(Boolean).slice(0, 10) : [],
+    by: text(input.by, 40),
+    added: text(input.added, 10)
+  };
+  if (!l.agent || !l.map || !l.title) return { error: 'Agent, map and a name are needed.' };
+  if (!l.stand || !l.land) return { error: 'Click the map for where you stand and where it lands.' };
+  if (!l.id) l.id = `${l.agent}-${l.map}-${l.title}`.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(l.added)) l.added = new Date().toISOString().slice(0, 10);
+  return { lineup: l };
+}
+
+async function api(request, env, url) {
+  const path = url.pathname;
+  const method = request.method;
+
+  if (path === '/api/lineups' && method === 'GET') {
+    return json((await readStored(env, 'lineups', '/data/lineups.json', request)) || [], 200, { 'cache-control': 'public, max-age=30' });
+  }
+  if (path === '/api/meta' && method === 'GET') {
+    return json(await readStored(env, 'meta', '/data/meta.json', request), 200, { 'cache-control': 'public, max-age=30' });
+  }
+
+  if (path === '/api/login' && method === 'POST') {
+    if (!env.ADMIN_PASSWORD) return fail('No admin password has been set yet.', 503);
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    const tries = Number(await env.STORE.get('tries:' + ip)) || 0;
+    if (tries >= 10) return fail('Too many tries. Wait 15 minutes.', 429);
+    const body = await request.json().catch(() => ({}));
+    const given = String(body.password || '');
+    const ok = sameText(await hmac('pw', given), await hmac('pw', env.ADMIN_PASSWORD));
+    if (!ok) {
+      await env.STORE.put('tries:' + ip, String(tries + 1), { expirationTtl: 900 });
+      return fail('Wrong password.', 401);
+    }
+    const exp = Date.now() + SESSION_DAYS * 86400000;
+    const value = `${exp}.${await hmac(env.ADMIN_PASSWORD, 'admin:' + exp)}`;
+    return json({ ok: true }, 200, { 'set-cookie': `tricky_admin=${value}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Strict` });
+  }
+  if (path === '/api/logout' && method === 'POST') {
+    return json({ ok: true }, 200, { 'set-cookie': 'tricky_admin=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict' });
+  }
+  if (path === '/api/me') {
+    return json({ admin: await isAdmin(request, env), ready: !!env.ADMIN_PASSWORD });
+  }
+
+  if (!(await isAdmin(request, env))) return fail('Log in first.', 401);
+
+  if (path === '/api/lineups' && method === 'POST') {
+    const body = await request.json().catch(() => null);
+    if (!body) return fail('That save was empty.');
+    const { lineup, error } = cleanLineup(body);
+    if (error) return fail(error);
+    const list = (await readStored(env, 'lineups', '/data/lineups.json', request)) || [];
+    const at = list.findIndex((x) => x.id === (body.originalId || lineup.id));
+    if (at === -1 && list.some((x) => x.id === lineup.id)) return fail('Another lineup already uses that link name.');
+    if (at === -1) list.push(lineup);
+    else list[at] = lineup;
+    await env.STORE.put('lineups', JSON.stringify(list));
+    return json({ ok: true, lineup });
+  }
+
+  const del = path.match(/^\/api\/lineups\/([a-z0-9-]+)$/);
+  if (del && method === 'DELETE') {
+    const list = (await readStored(env, 'lineups', '/data/lineups.json', request)) || [];
+    await env.STORE.put('lineups', JSON.stringify(list.filter((x) => x.id !== del[1])));
+    return json({ ok: true });
+  }
+
+  if (path === '/api/meta' && method === 'PUT') {
+    const body = await request.json().catch(() => null);
+    if (!body || !Array.isArray(body.tiers)) return fail('That tier list looks broken.');
+    await env.STORE.put('meta', JSON.stringify(body));
+    return json({ ok: true });
+  }
+
+  if (path === '/api/media' && method === 'POST') {
+    const type = (request.headers.get('content-type') || '').split(';')[0];
+    const ext = MEDIA_TYPES[type];
+    if (!ext) return fail('Use an MP4 or WebM clip, or a PNG, JPG or WebP picture.');
+    const size = Number(request.headers.get('content-length')) || 0;
+    if (size > MAX_UPLOAD) return fail('That file is over 24 MB. Trim the clip or lower the quality.');
+    const data = await request.arrayBuffer();
+    if (data.byteLength > MAX_UPLOAD) return fail('That file is over 24 MB. Trim the clip or lower the quality.');
+    const id = crypto.randomUUID().replace(/-/g, '').slice(0, 16);
+    await env.STORE.put('media:' + id, data, { metadata: { type } });
+    return json({ ok: true, url: `/media/${id}.${ext}` });
+  }
+
+  return fail('Not found.', 404);
+}
+
+async function media(request, env, url, ctx) {
+  const m = url.pathname.match(/^\/media\/([a-f0-9]{16})\.\w+$/);
+  if (!m) return new Response('Not found', { status: 404 });
+  const cache = caches.default;
+  const key = new Request(url.origin + url.pathname);
+  let full = await cache.match(key);
+  if (!full) {
+    const { value, metadata } = await env.STORE.getWithMetadata('media:' + m[1], 'arrayBuffer');
+    if (!value) return new Response('Not found', { status: 404 });
+    full = new Response(value, {
+      headers: { 'content-type': (metadata && metadata.type) || 'application/octet-stream', 'cache-control': 'public, max-age=31536000, immutable', 'accept-ranges': 'bytes' }
+    });
+    ctx.waitUntil(cache.put(key, full.clone()));
+  }
+  const range = (request.headers.get('range') || '').match(/^bytes=(\d*)-(\d*)$/);
+  if (!range) return full;
+  const buf = await full.arrayBuffer();
+  const total = buf.byteLength;
+  let start = range[1] === '' ? total - Number(range[2]) : Number(range[1]);
+  let end = range[1] === '' || range[2] === '' ? total - 1 : Number(range[2]);
+  start = Math.max(0, start);
+  end = Math.min(total - 1, end);
+  if (start > end) return new Response(null, { status: 416, headers: { 'content-range': `bytes */${total}` } });
+  return new Response(buf.slice(start, end + 1), {
+    status: 206,
+    headers: {
+      'content-type': full.headers.get('content-type'),
+      'content-range': `bytes ${start}-${end}/${total}`,
+      'accept-ranges': 'bytes',
+      'cache-control': 'public, max-age=31536000, immutable'
+    }
+  });
+}
+
+export default {
+  async fetch(request, env, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname.startsWith('/api/')) {
+      try {
+        return await api(request, env, url);
+      } catch (e) {
+        return fail('Something went wrong on our side.', 500);
+      }
+    }
+    if (url.pathname.startsWith('/media/')) return media(request, env, url, ctx);
+    return env.ASSETS.fetch(request);
+  }
+};
