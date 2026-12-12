@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Crosshair maker · Tricky</title>
+<meta name="description" content="Build a Valorant crosshair, preview it on a map and copy the code straight into the game.">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/crosshairs.css">
+</head>
+<body data-page="crosshairs">
+<main>
+<div class="page-head">
+  <div>
+    <h1>Crosshairs</h1>
+    <p>Build one, check it on a map, then copy the code into Valorant: Settings › Crosshair › Import Profile Code.</p>
+  </div>
+</div>
+<div class="xh-layout">
+  <div class="xh-preview">
+    <div class="xh-stage" id="stage"><img id="bg" alt=""><canvas id="canvas" width="600" height="340" aria-label="Crosshair preview"></canvas></div>
+    <div class="xh-bgs" id="bgs"></div>
+    <div class="code-box">
+      <code id="code"></code>
+      <button type="button" class="btn green" id="copy">Copy code</button>
+      <button type="button" class="btn ghost" id="save">Save</button>
+    </div>
+  </div>
+  <div class="xh-controls card">
+    <span class="label">Colour</span>
+    <div class="swatches" id="colours"></div>
+    <label class="slider">Line length <input type="range" id="l" min="0" max="20"><output id="l-out"></output></label>
+    <label class="slider">Gap <input type="range" id="o" min="0" max="20"><output id="o-out"></output></label>
+    <label class="slider">Thickness <input type="range" id="t" min="1" max="10"><output id="t-out"></output></label>
+    <label class="toggle"><input type="checkbox" id="d"> Centre dot</label>
+    <label class="toggle"><input type="checkbox" id="ol"> Outlines</label>
+    <span class="label" style="margin-top:8px">Paste a code</span>
+    <input type="text" id="paste" class="paste" placeholder="0;P;c;5;h;0;..." autocomplete="off" spellcheck="false">
+    <p class="note" id="paste-note">Paste a code from a friend, a video or Valorant itself.</p>
+  </div>
+</div>
+<section class="xh-lists">
+  <div><h2>Ideas to start from</h2><div class="xh-grid" id="presets"></div></div>
+  <div><h2>Saved</h2><div class="xh-grid" id="saved"></div></div>
+</section>
+</main>
+<script src="/assets/js/site.js"></script>
+<script src="/assets/js/crosshairs.js"></script>
+</body>
+</html>

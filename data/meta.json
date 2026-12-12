@@ -1,0 +1,347 @@
+{
+ "patch": "",
+ "updated": "",
+ "take": "",
+ "pool": [
+  "Abyss",
+  "Bind",
+  "Corrode",
+  "Haven",
+  "Lotus",
+  "Summit",
+  "Sunset"
+ ],
+ "changes": [],
+ "tiers": [
+  {
+   "agent": "Clove",
+   "tier": "S",
+   "last": "S",
+   "maps": [
+    "Sunset",
+    "Summit",
+    "Corrode"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Jett",
+   "tier": "S",
+   "last": "A",
+   "maps": [
+    "Sunset",
+    "Lotus",
+    "Bind"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Omen",
+   "tier": "S",
+   "last": "S",
+   "maps": [
+    "Abyss",
+    "Haven",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Sova",
+   "tier": "S",
+   "last": "A",
+   "maps": [
+    "Sunset",
+    "Summit",
+    "Corrode"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Breach",
+   "tier": "A",
+   "last": "A",
+   "maps": [
+    "Bind",
+    "Sunset",
+    "Lotus"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Cypher",
+   "tier": "A",
+   "last": "A",
+   "maps": [
+    "Sunset",
+    "Haven",
+    "Lotus"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Fade",
+   "tier": "A",
+   "last": "A",
+   "maps": [
+    "Sunset",
+    "Bind",
+    "Haven"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Gekko",
+   "tier": "A",
+   "last": "S",
+   "maps": [
+    "Summit",
+    "Lotus",
+    "Abyss"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Killjoy",
+   "tier": "A",
+   "last": "B",
+   "maps": [
+    "Haven",
+    "Abyss",
+    "Corrode"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Raze",
+   "tier": "A",
+   "last": "A",
+   "maps": [
+    "Haven",
+    "Bind",
+    "Abyss"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Tejo",
+   "tier": "A",
+   "last": "S",
+   "maps": [
+    "Corrode",
+    "Abyss",
+    "Haven"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Viper",
+   "tier": "A",
+   "last": "S",
+   "maps": [
+    "Haven",
+    "Lotus",
+    "Bind"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Astra",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Corrode",
+    "Sunset",
+    "Lotus"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Chamber",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Sunset",
+    "Haven",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Harbor",
+   "tier": "B",
+   "last": "A",
+   "maps": [
+    "Lotus",
+    "Haven",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "KAY/O",
+   "tier": "B",
+   "last": "A",
+   "maps": [
+    "Lotus",
+    "Corrode",
+    "Sunset"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Miks",
+   "tier": "B",
+   "last": "A",
+   "maps": [
+    "Corrode",
+    "Abyss",
+    "Lotus"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Neon",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Lotus",
+    "Bind",
+    "Abyss"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Sage",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Sunset",
+    "Haven",
+    "Abyss"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Skye",
+   "tier": "B",
+   "last": "C",
+   "maps": [
+    "Sunset",
+    "Haven",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Vyse",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Corrode",
+    "Bind",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Waylay",
+   "tier": "B",
+   "last": "B",
+   "maps": [
+    "Lotus",
+    "Abyss",
+    "Corrode"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Brimstone",
+   "tier": "C",
+   "last": "C",
+   "maps": [
+    "Haven",
+    "Sunset",
+    "Bind"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Phoenix",
+   "tier": "C",
+   "last": "C",
+   "maps": [
+    "Haven",
+    "Lotus",
+    "Corrode"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Reyna",
+   "tier": "C",
+   "last": "C",
+   "maps": [
+    "Lotus",
+    "Haven",
+    "Sunset"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Veto",
+   "tier": "C",
+   "last": "B",
+   "maps": [
+    "Sunset",
+    "Corrode",
+    "Lotus"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Hush",
+   "tier": "D",
+   "last": "C",
+   "maps": [
+    "Summit",
+    "Lotus",
+    "Bind"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Iso",
+   "tier": "D",
+   "last": "C",
+   "maps": [
+    "Summit",
+    "Abyss",
+    "Sunset"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Yoru",
+   "tier": "D",
+   "last": "C",
+   "maps": [
+    "Sunset",
+    "Corrode",
+    "Summit"
+   ],
+   "why": ""
+  },
+  {
+   "agent": "Deadlock",
+   "tier": "F",
+   "last": "F",
+   "maps": [
+    "Summit",
+    "Corrode",
+    "Bind"
+   ],
+   "why": ""
+  }
+ ]
+}

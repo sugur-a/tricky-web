@@ -1,0 +1,16 @@
+.pro-grid { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 24px; align-items: start; }
+.perks { display: flex; flex-direction: column; gap: 18px; }
+.perk strong { display: block; font-size: 16px; font-weight: 600; margin-bottom: 4px; }
+.perk p { font-size: 14px; line-height: 1.5; color: var(--text-2); }
+.plans { display: flex; flex-direction: column; gap: 10px; }
+.plan { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 18px; border-radius: 16px; background: var(--panel); border: 2px solid var(--line); }
+.plan.best { border-color: var(--green); }
+.plan .tag { position: absolute; top: 14px; right: 14px; font-family: var(--mono); font-size: 10px; color: var(--bg); background: var(--green); padding: 3px 7px; border-radius: 5px; text-transform: uppercase; }
+.plan strong { font-size: 15px; }
+.plan .price { font-family: var(--mono); font-size: 28px; }
+.plan .muted, .soon p { font-size: 13px; }
+.soon { display: flex; flex-direction: column; gap: 6px; }
+.faq { max-width: 720px; margin-top: 36px; }
+.faq h2 { margin: 20px 0 6px; font-size: 16px; font-weight: 600; }
+.faq p { font-size: 15px; line-height: 1.55; color: var(--text-2); }
+@media (max-width: 1000px) { .pro-grid { grid-template-columns: 1fr; } }

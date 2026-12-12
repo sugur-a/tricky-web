@@ -1,0 +1,16 @@
+.practice-maps { margin-bottom: 18px; }
+.card-btn { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 130px; border-radius: 16px; border: 1px solid var(--line); background: var(--panel); cursor: pointer; }
+.card-btn.flipped { background: #2a2410; border-color: var(--yellow); }
+.card-btn strong { font-size: 26px; font-weight: 700; letter-spacing: -0.02em; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pair .btn { height: 50px; }
+.btn.learning { background: none; border: 1px solid var(--line); color: var(--orange); }
+.known { display: flex; align-items: center; gap: 10px; }
+.known .bar { flex: 1; height: 6px; border-radius: 3px; background: #23262b; overflow: hidden; }
+.known .bar span { display: block; height: 100%; background: var(--green); }
+.q-label { position: absolute; transform: translate(-50%, -170%); padding: 3px 8px; border-radius: 6px; background: var(--yellow); color: var(--bg); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.land-opt { position: absolute; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--text); background: rgba(11, 12, 14, 0.75); color: var(--text); font-size: 13px; font-weight: 600; cursor: pointer; }
+.land-opt.right { border-color: var(--green); background: var(--green); color: var(--bg); }
+.land-opt.wrong { border-color: var(--orange); color: var(--orange); }
+.stand-dot { position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--text); border: 3px solid var(--bg); }
+.q-map svg { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }

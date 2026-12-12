@@ -1,0 +1,41 @@
+path: index.html
+title: Tricky · Valorant lineups, meta and callouts
+desc: Find Valorant lineups by clicking where you want them to land. Plus a tier list, a daily callout quiz and crosshairs. All free.
+page: home
+css: home
+js: home
+---
+<section class="hero">
+  <span class="label">Valorant lineups, meta and callouts</span>
+  <h1>Click where you want it to land. Get the lineup.</h1>
+  <p>Lineups, setups and one-ways for every agent, checked before they go up. New ones every Friday. Everything here is free.</p>
+  <div class="hero-buttons">
+    <a class="btn green" href="/lineups/">Browse lineups</a>
+    <a class="btn ghost" href="/quiz/">Play today's quiz</a>
+  </div>
+</section>
+
+<div class="home-grid">
+  <section class="card home-lineups">
+    <div class="card-head"><h2>Latest lineups</h2><a href="/lineups/">See all</a></div>
+    <div id="latest"></div>
+  </section>
+
+  <a class="card home-quiz" href="/quiz/">
+    <span class="label">Daily callout quiz</span>
+    <strong>10 spots, 20 seconds each</strong>
+    <span id="quiz-line" class="muted">Name the spot on the minimap. New one every day.</span>
+    <span class="go">Play now</span>
+  </a>
+
+  <section class="card home-meta">
+    <div class="card-head"><h2>Meta right now</h2><a href="/meta/">Full tier list</a></div>
+    <div id="meta-top" class="meta-top"></div>
+  </section>
+
+  <section class="card home-app">
+    <span class="label">Android app</span>
+    <strong>Coming soon to Google Play</strong>
+    <p class="muted">Saved lineups that work offline, drop alerts on Fridays and your quiz streak on your phone.</p>
+  </section>
+</div>

@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lineups · Tricky</title>
+<meta name="description" content="Pick a map and agent, then click where you want your utility to land. Valorant lineups, setups and one-ways, free.">
+<meta name="theme-color" content="#0b0c0e">
+<link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/assets/css/site.css">
+<link rel="stylesheet" href="/assets/css/lineups.css">
+</head>
+<body data-page="lineups">
+<main>
+<div class="page-head">
+  <div>
+    <h1>Lineups</h1>
+    <p>Click the map where you want it to land and we'll find the closest lineups.</p>
+  </div>
+  <label class="search">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-4-4"/></svg>
+    <input id="q" type="search" placeholder="Search lineups, e.g. B main molly" autocomplete="off">
+  </label>
+</div>
+
+<div class="lu-layout">
+  <div class="lu-filters">
+    <div class="filter-block">
+      <span class="label">Map</span>
+      <div id="maps" class="map-chips"></div>
+    </div>
+    <div class="filter-block">
+      <span class="label">Agent</span>
+      <div id="agents" class="agent-grid"></div>
+    </div>
+  </div>
+
+  <div class="lu-board">
+    <div class="board-bar">
+      <div id="types" class="seg" role="group" aria-label="Type"></div>
+      <div id="sides" class="seg" role="group" aria-label="Side"></div>
+    </div>
+    <div class="minimap" id="minimap">
+      <img id="mm-img" alt="">
+      <div id="callouts" class="mm-layer"></div>
+      <div id="dots" class="mm-layer"></div>
+      <div id="pin" class="mm-pin" hidden></div>
+    </div>
+    <div class="board-foot">
+      <label class="toggle"><input type="checkbox" id="show-callouts" checked> Show callouts</label>
+      <button type="button" class="pill" id="clear-pin" hidden>Clear pin</button>
+    </div>
+  </div>
+
+  <div class="lu-results">
+    <div class="results-head"><span id="results-title" class="label">All lineups</span><span id="results-count" class="label"></span></div>
+    <div id="results"></div>
+  </div>
+</div>
+</main>
+<script src="/assets/js/site.js"></script>
+<script src="/assets/js/lineups.js"></script>
+</body>
+</html>

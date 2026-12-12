@@ -1,0 +1,9 @@
+.simple { display: flex; flex-direction: column; gap: 14px; max-width: 560px; padding: 40px 0; }
+.simple.center { margin: 0 auto; align-items: center; text-align: center; }
+.simple h1 { font-size: 30px; font-weight: 600; letter-spacing: -0.03em; }
+.simple p { font-size: 15px; line-height: 1.6; color: var(--text-2); }
+.simple .buttons { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+.simple .big { font-size: 72px; color: #2a2e34; letter-spacing: -0.04em; }
+.more-list { display: flex; flex-direction: column; }
+.more-list a { display: flex; flex-direction: column; gap: 3px; padding: 16px 4px; border-bottom: 1px solid var(--line-soft); color: var(--text); text-decoration: none; font-size: 16px; font-weight: 500; }
+.more-list span { font-size: 13px; font-weight: 400; color: var(--muted); }
