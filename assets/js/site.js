@@ -64,11 +64,17 @@ function buildShell() {
   }).join('');
 
   main.classList.add('main');
-  main.insertAdjacentHTML('beforeend', `<footer class="footer"><a href="/legal/">Privacy and terms</a><a href="/legal/#terms">Terms of use</a><a href="mailto:s.ugur.a776@gmail.com">Contact</a><p>${DISCLAIMER}</p></footer>`);
+  main.insertAdjacentHTML('beforeend', `<footer class="footer"><a href="/legal/">Privacy and terms</a><a href="/legal/#terms">Terms of use</a><a href="mailto:s.ugur.a776@gmail.com">Contact</a><a href="#" id="privacy-choices">Privacy choices</a><p>${DISCLAIMER}</p></footer>`);
   main.parentNode.insertBefore(shell, main);
   shell.append(side, main);
   document.body.prepend(top);
   document.body.append(tabs);
+  document.getElementById('privacy-choices').addEventListener('click', (e) => {
+    e.preventDefault();
+    window.googlefc = window.googlefc || {};
+    window.googlefc.callbackQueue = window.googlefc.callbackQueue || [];
+    window.googlefc.callbackQueue.push(() => window.googlefc.showRevocationMessage && window.googlefc.showRevocationMessage());
+  });
 }
 
 let gameCache = null;

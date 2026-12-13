@@ -9,7 +9,7 @@ HEAD = '''<!doctype html>
 <title>{title}</title>
 <meta name="description" content="{desc}">
 <meta name="theme-color" content="#0b0c0e">
-{robots}
+{robots}{ads}
 <link rel="icon" href="/assets/img/icon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -25,6 +25,8 @@ HEAD = '''<!doctype html>
 </html>
 '''
 
+ADSENSE = '<script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9111246478926109" crossorigin="anonymous"></script>\n'
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / 'tools' / 'pages'
 
@@ -35,7 +37,8 @@ for src in sorted(SRC.glob('*.html')):
     css = ''.join(f'<link rel="stylesheet" href="/assets/css/{c}.css">\n' for c in fields.get('css', '').split() if c)
     js = ''.join(f'<script src="/assets/js/{j}.js"></script>\n' for j in fields.get('js', '').split() if j)
     robots = '<meta name="robots" content="noindex">' if fields.get('noindex') else ''
-    out = HEAD.format(robots=robots, title=fields['title'], desc=fields['desc'], page=fields['page'], css=css, js=js, body=body.strip())
+    ads = '' if fields.get('noads') else ADSENSE
+    out = HEAD.format(robots=robots, ads=ads, title=fields['title'], desc=fields['desc'], page=fields['page'], css=css, js=js, body=body.strip())
     dest = ROOT / fields['path']
     dest.parent.mkdir(parents=True, exist_ok=True)
     dest.write_text(out)
