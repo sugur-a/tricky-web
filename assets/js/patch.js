@@ -114,7 +114,7 @@ function prettyDate(iso) {
   }
   patch.changes = patch.changes || [];
   document.getElementById('title').textContent = `Patch ${patch.patch}`;
-  document.getElementById('sub').textContent = `OUT ${prettyDate(patch.date)} · JUST THE CHANGES · CLICK AN AGENT OR MAP TO FILTER`;
+  document.getElementById('sub').textContent = `OUT ${prettyDate(patch.date)} · CLICK AN AGENT OR MAP TO FILTER`;
   document.title = `Valorant patch ${patch.patch}, just the changes · Tricky`;
   if (patch.riot) {
     const riot = document.getElementById('riot');
