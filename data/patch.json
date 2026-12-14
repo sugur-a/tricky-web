@@ -1,0 +1,49 @@
+{
+  "patch": "13.11",
+  "date": "2026-12-01",
+  "riot": "https://playvalorant.com/en-us/news/game-updates/valorant-patch-notes-13-11",
+  "pool": [
+    "Abyss",
+    "Bind",
+    "Corrode",
+    "Haven",
+    "Lotus",
+    "Summit",
+    "Sunset"
+  ],
+  "changes": [
+    {
+      "type": "weapon",
+      "name": "Warden",
+      "ability": "",
+      "change": "Fire rate (rounds a second)",
+      "before": "6.5",
+      "after": "7",
+      "dir": 1,
+      "status": "",
+      "breaks": false
+    },
+    {
+      "type": "weapon",
+      "name": "Warden",
+      "ability": "",
+      "change": "Wall penetration",
+      "before": "Medium",
+      "after": "High",
+      "dir": 1,
+      "status": "",
+      "breaks": false
+    },
+    {
+      "type": "other",
+      "name": "Ranked on PC",
+      "ability": "",
+      "change": "Ascendant and up on Windows 10 need TPM and Secure Boot on from 11 Dec",
+      "before": "",
+      "after": "",
+      "dir": 0,
+      "status": "",
+      "breaks": false
+    }
+  ]
+}

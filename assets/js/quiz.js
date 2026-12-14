@@ -2,7 +2,7 @@ const COUNT = 10;
 const LIMIT = 20;
 const FAST = 4;
 
-let game, meta, questions, q = 0, score = 0, right = 0, picked = null, started = 0, timer = null;
+let game, patch, questions, q = 0, score = 0, right = 0, picked = null, started = 0, timer = null;
 const box = document.getElementById('quiz');
 
 function yesterdayKey() {
@@ -13,7 +13,7 @@ function yesterdayKey() {
 
 function buildQuestions() {
   const rand = seededRandom('quiz-' + todayKey());
-  const pool = (meta.pool || []).map((n) => findMap(game, n)).filter(Boolean);
+  const pool = (patch.pool || []).map((n) => findMap(game, n)).filter(Boolean);
   const maps = pool.length ? pool : game.maps;
   const used = new Set();
   const out = [];
@@ -133,7 +133,7 @@ function finish(saved) {
 }
 
 (async () => {
-  [game, meta] = await Promise.all([loadGame(), loadData('meta')]);
+  [game, patch] = await Promise.all([loadGame(), loadData('patch')]);
   const data = store.get('quiz', {});
   if (data.streak && (data.last === todayKey() || data.last === yesterdayKey())) document.getElementById('streak').textContent = `${data.streak} day streak`;
   if (data.last === todayKey()) {

@@ -1,7 +1,9 @@
 // Server side of tricky.gg. Static pages come from ASSETS; this handles
-// the admin login, saving lineups and the tier list, and uploaded media.
+// the admin login, saving lineups and patch notes, lineup reports and uploaded media.
 
 const SESSION_DAYS = 30;
+const CHANGE_TYPES = ['agent', 'weapon', 'map', 'other'];
+const MAP_STATUS = ['fixes', 'rework', 'in', 'out'];
 const MAX_UPLOAD = 24 * 1024 * 1024;
 const MEDIA_TYPES = {
   'video/mp4': 'mp4',
@@ -91,15 +93,64 @@ function cleanLineup(input) {
   return { lineup: l };
 }
 
+function cleanPatch(input) {
+  const text = (v, max = 200) => String(v == null ? '' : v).trim().slice(0, max);
+  const p = {
+    patch: text(input.patch, 12),
+    date: /^\d{4}-\d{2}-\d{2}$/.test(input.date) ? input.date : new Date().toISOString().slice(0, 10),
+    riot: /^https:\/\//.test(input.riot || '') ? text(input.riot, 300) : '',
+    pool: Array.isArray(input.pool) ? input.pool.map((m) => text(m, 40)).filter(Boolean).slice(0, 20) : [],
+    changes: (Array.isArray(input.changes) ? input.changes : []).slice(0, 150).map((c) => ({
+      type: CHANGE_TYPES.includes(c.type) ? c.type : 'other',
+      name: text(c.name, 120),
+      ability: text(c.ability, 60),
+      change: text(c.change, 200),
+      before: text(c.before, 30),
+      after: text(c.after, 30),
+      dir: [1, -1].includes(Number(c.dir)) ? Number(c.dir) : 0,
+      status: MAP_STATUS.includes(c.status) ? c.status : '',
+      breaks: !!c.breaks
+    })).filter((c) => c.name || c.change)
+  };
+  if (!p.patch) return { error: 'Add the patch number.' };
+  return { patch: p };
+}
+
+async function getLineups(env, request) {
+  return (await readStored(env, 'lineups', '/data/lineups.json', request)) || [];
+}
+
 async function api(request, env, url) {
   const path = url.pathname;
   const method = request.method;
 
   if (path === '/api/lineups' && method === 'GET') {
-    return json((await readStored(env, 'lineups', '/data/lineups.json', request)) || [], 200, { 'cache-control': 'public, max-age=30' });
+    const list = await getLineups(env, request);
+    if (await isAdmin(request, env)) return json(list);
+    return json(list.filter((l) => !l.hidden), 200, { 'cache-control': 'public, max-age=30' });
+  }
+  if (path === '/api/patch' && method === 'GET') {
+    return json(await readStored(env, 'patch', '/data/patch.json', request), 200, { 'cache-control': 'public, max-age=30' });
   }
   if (path === '/api/meta' && method === 'GET') {
+    // Old app versions still ask for this.
     return json(await readStored(env, 'meta', '/data/meta.json', request), 200, { 'cache-control': 'public, max-age=30' });
+  }
+
+  // "Didn't work for me" from players. One per person per lineup.
+  const report = path.match(/^\/api\/report\/([a-z0-9-]+)$/);
+  if (report && method === 'POST') {
+    const id = report[1];
+    const list = await getLineups(env, request);
+    if (!list.some((l) => l.id === id)) return fail('Not found.', 404);
+    const ip = request.headers.get('cf-connecting-ip') || 'x';
+    const seen = 'rep:' + id + ':' + (await hmac('report', ip)).slice(0, 16);
+    if (await env.STORE.get(seen)) return json({ ok: true });
+    await env.STORE.put(seen, '1', { expirationTtl: 60 * 86400 });
+    const reports = (await env.STORE.get('reports', 'json')) || {};
+    reports[id] = (reports[id] || 0) + 1;
+    await env.STORE.put('reports', JSON.stringify(reports));
+    return json({ ok: true });
   }
 
   if (path === '/api/login' && method === 'POST') {
@@ -136,7 +187,14 @@ async function api(request, env, url) {
     const at = list.findIndex((x) => x.id === (body.originalId || lineup.id));
     if (at === -1 && list.some((x) => x.id === lineup.id)) return fail('Another lineup already uses that link name.');
     if (at === -1) list.push(lineup);
-    else list[at] = lineup;
+    else {
+      // Keep the patch check state when a lineup is edited.
+      if (list[at].checked) lineup.checked = list[at].checked;
+      if (list[at].hidden) lineup.hidden = list[at].hidden;
+      if (body.hidden === false) delete lineup.hidden;
+      if (body.hidden === true) lineup.hidden = true;
+      list[at] = lineup;
+    }
     await env.STORE.put('lineups', JSON.stringify(list));
     return json({ ok: true, lineup });
   }
@@ -146,6 +204,42 @@ async function api(request, env, url) {
     const list = (await readStored(env, 'lineups', '/data/lineups.json', request)) || [];
     await env.STORE.put('lineups', JSON.stringify(list.filter((x) => x.id !== del[1])));
     return json({ ok: true });
+  }
+
+  if (path === '/api/patch' && method === 'PUT') {
+    const body = await request.json().catch(() => null);
+    if (!body) return fail('That save was empty.');
+    const { patch, error } = cleanPatch(body);
+    if (error) return fail(error);
+    await env.STORE.put('patch', JSON.stringify(patch));
+    return json({ ok: true, patch });
+  }
+
+  if (path === '/api/reports' && method === 'GET') {
+    return json((await env.STORE.get('reports', 'json')) || {});
+  }
+
+  // After testing a lineup in-game: still works, or broken (hidden from everyone).
+  const check = path.match(/^\/api\/lineups\/([a-z0-9-]+)\/check$/);
+  if (check && method === 'POST') {
+    const body = await request.json().catch(() => ({}));
+    const list = await getLineups(env, request);
+    const l = list.find((x) => x.id === check[1]);
+    if (!l) return fail('Not found.', 404);
+    const patch = await readStored(env, 'patch', '/data/patch.json', request);
+    if (body.works) {
+      l.checked = (patch && patch.patch) || '';
+      delete l.hidden;
+    } else {
+      l.hidden = true;
+    }
+    await env.STORE.put('lineups', JSON.stringify(list));
+    const reports = (await env.STORE.get('reports', 'json')) || {};
+    if (reports[l.id]) {
+      delete reports[l.id];
+      await env.STORE.put('reports', JSON.stringify(reports));
+    }
+    return json({ ok: true, lineup: l });
   }
 
   if (path === '/api/meta' && method === 'PUT') {
@@ -216,6 +310,7 @@ export default {
       }
     }
     if (url.pathname.startsWith('/media/')) return media(request, env, url, ctx);
+    if (url.pathname === '/meta' || url.pathname === '/meta/') return Response.redirect(url.origin + '/patch/', 301);
     return env.ASSETS.fetch(request);
   }
 };

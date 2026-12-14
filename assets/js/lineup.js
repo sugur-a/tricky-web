@@ -9,8 +9,14 @@ function stepHtml(title, text, img) {
   return `<div class="step">${img ? `<div class="shot"><img src="${esc(img)}" alt="${esc(title)}" loading="lazy"></div>` : ''}<strong>${title}</strong><p>${esc(text || '')}</p></div>`;
 }
 
+function flagBox(flag, patch) {
+  if (!flag) return '';
+  if (flag.kind === 'out') return `<div class="flag-box out"><strong>${esc(flag.why)}</strong><span>You won't see this map in ranked right now, but the lineup still works in other modes.</span></div>`;
+  return `<div class="flag-box"><strong><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${ICONS.warn}"/></svg>Check after patch ${esc(patch.patch)}</strong><span>${esc(flag.why)}. This might still work fine. We'll test it and take this off once it's checked.</span><a href="/patch/">See what changed</a></div>`;
+}
+
 (async () => {
-  const [game, lineups] = await Promise.all([loadGame(), loadData('lineups')]);
+  const [game, lineups, patch] = await Promise.all([loadGame(), loadData('lineups'), loadData('patch')]);
   const id = new URLSearchParams(location.search).get('id');
   const l = lineups.find((x) => x.id === id);
   const box = document.getElementById('lineup');
@@ -38,6 +44,7 @@ function stepHtml(title, text, img) {
       </div>
       <div class="actions"><button type="button" class="pill" id="copy">Copy link</button></div>
     </div>
+    ${flagBox(patchFlag(patch, l), patch)}
     <div class="ld-grid">
       <div>
         <div class="clip">${clipHtml(l.clip)}</div>
@@ -60,9 +67,29 @@ function stepHtml(title, text, img) {
           <div class="fact"><span>Throw</span><strong>${esc(l.throw || 'Throw')}</strong></div>
           <div class="fact"><span>Charge</span><strong>${esc(l.charge || '–')}</strong></div>
         </div>
+        <div class="report" id="report">
+          <strong>Did this work for you?</strong>
+          <div class="two-btn"><button type="button" class="pill" data-vote="yes">It worked</button><button type="button" class="pill" data-vote="no">Didn't work for me</button></div>
+          <span class="muted" id="report-line">Helps us spot lineups a patch broke.</span>
+        </div>
         ${l.by ? `<p class="credit">Submitted by <strong>${esc(l.by)}</strong>${l.added ? ' · ' + esc(l.added) : ''}</p>` : ''}
       </div>
     </div>`;
+
+  const votes = store.get('votes', {});
+  const showVote = () => {
+    document.querySelectorAll('[data-vote]').forEach((b) => b.setAttribute('aria-pressed', String(votes[l.id] === b.dataset.vote)));
+    if (votes[l.id]) document.getElementById('report-line').textContent = votes[l.id] === 'no' ? "Thanks, we'll look at it." : 'Thanks, that helps.';
+  };
+  showVote();
+  document.getElementById('report').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-vote]');
+    if (!b || votes[l.id]) return;
+    votes[l.id] = b.dataset.vote;
+    store.set('votes', votes);
+    if (b.dataset.vote === 'no') fetch('/api/report/' + encodeURIComponent(l.id), { method: 'POST' }).catch(() => {});
+    showVote();
+  });
 
   document.getElementById('copy').addEventListener('click', async () => {
     try {

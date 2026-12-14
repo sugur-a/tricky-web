@@ -14,7 +14,7 @@ const state = {
   active: null
 };
 
-let game, lineups;
+let game, lineups, patch;
 
 function saveUrl() {
   const p = new URLSearchParams();
@@ -102,7 +102,7 @@ function renderResults(list) {
   }
   const sorted = state.pin ? [...list].sort((a, b) => distance(a) - distance(b)) : list;
   box.innerHTML = sorted.map((l) => {
-    let row = lineupRow(l, game);
+    let row = lineupRow(l, game, patch);
     if (state.pin) row = row.replace('</a>', `<span class="dist">~${Math.round(distance(l) * MAP_METRES)}m</span></a>`);
     if (state.active === l.id) row = row.replace('class="lu-row"', 'class="lu-row on"');
     return row;
@@ -176,7 +176,7 @@ function bind() {
 }
 
 (async () => {
-  [game, lineups] = await Promise.all([loadGame(), loadData('lineups')]);
+  [game, lineups, patch] = await Promise.all([loadGame(), loadData('lineups'), loadData('patch')]);
   if (!findMap(game, state.map)) state.map = 'Haven';
   if (state.agent && !findAgent(game, state.agent)) state.agent = '';
   renderMaps();

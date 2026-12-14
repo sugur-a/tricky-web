@@ -99,3 +99,6 @@ h1, h2, h3, p { margin: 0; }
 .lu-title { font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .lu-meta { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--muted); }
 .lu-meta img { width: 14px; height: 14px; object-fit: contain; }
+
+.flag-tag { margin-left: 6px; padding: 1px 6px; border-radius: 5px; background: #2a1e12; color: var(--orange); font-family: var(--mono); font-size: 10px; white-space: nowrap; }
+.flag-tag.out { background: var(--panel-2); color: var(--muted); }

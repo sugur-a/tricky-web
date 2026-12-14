@@ -1,12 +1,12 @@
 path: index.html
-title: Tricky · Valorant lineups, meta and callouts
-desc: Find Valorant lineups by clicking where you want them to land. Plus a tier list, a daily callout quiz and crosshairs. All free.
+title: Tricky · Valorant lineups, patch notes and callouts
+desc: Find Valorant lineups by clicking where you want them to land. Plus patch notes with just the changes, a daily callout quiz and crosshairs. All free.
 page: home
 css: home
 js: home
 ---
 <section class="hero">
-  <span class="label">Valorant lineups, meta and callouts</span>
+  <span class="label">Valorant lineups, patch notes and callouts</span>
   <h1>Click where you want it to land. Get the lineup.</h1>
   <p>Lineups, setups and one-ways for every agent, checked before they go up. New ones every Friday. Everything here is free.</p>
   <div class="hero-buttons">
@@ -28,10 +28,13 @@ js: home
     <span class="go">Play now</span>
   </a>
 
-  <section class="card home-meta">
-    <div class="card-head"><h2>Meta right now</h2><a href="/meta/">Full tier list</a></div>
-    <div id="meta-top" class="meta-top"></div>
-  </section>
+  <a class="card home-patch" href="/patch/" id="home-patch">
+    <span class="label" id="patch-label">Patch notes</span>
+    <strong id="patch-title">Just the changes</strong>
+    <span id="patch-faces" class="patch-faces"></span>
+    <span id="patch-line" class="muted">Buffs and nerfs with the old and new numbers.</span>
+    <span class="go">Read the changes</span>
+  </a>
 
   <section class="card home-app">
     <span class="label">Android app</span>

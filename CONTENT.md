@@ -37,10 +37,13 @@ It's a list. Each lineup looks like this:
 
 Put a comma between lineups, and none after the last one.
 
-## Tier list: `data/meta.json`
+## Patch notes: `data/patch.json`
 
-- `patch`: e.g. `"12.01"`
-- `take`: your one-line take on the patch, shown at the top
-- `pool`: maps in rotation, used by the daily quiz
-- `changes`: patch notes, each like `{ "group": "Iso", "tag": "Buff", "text": "Shield lasts longer" }`
-- `tiers`: one entry per agent. `tier` is now, `last` is last patch (that makes the arrows), `maps` are their best maps, `why` is your reason
+The easiest way is the Patch notes tab on tricky.gg/admin. This file is only the starting copy.
+
+- `patch`: e.g. `"13.11"`, `date`: the day it came out, `riot`: link to Riot's full notes
+- `pool`: maps in comp, used by the daily quiz
+- `changes`: one per change. `type` is `agent`, `weapon`, `map` or `other`. `name` is the agent, weapon or map (several maps can go in one, split by commas). `ability` is for agents. `change` says what changed, `before` and `after` are the numbers, `dir` is `1` for a buff, `-1` for a nerf, `0` for neither. Maps get a `status`: `fixes`, `rework`, `in` or `out`
+- `breaks`: `true` if this could move where lineups land. Every lineup for that agent and ability, or on that map, shows "Check after" until you mark it in the To check tab
+
+`data/meta.json` is the old tier list. It only stays so older app versions don't break.

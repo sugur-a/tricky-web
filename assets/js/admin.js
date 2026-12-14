@@ -1,8 +1,11 @@
 const root = document.getElementById('admin');
 const TYPES = ['Lineup', 'Setup', 'One-way', 'Spot'];
 const THROWS = ['Throw', 'Jump throw', 'Run throw', 'Walk throw', 'Crouch throw', 'Run jump throw', 'Place'];
-const TIER_KEYS = ['S', 'A', 'B', 'C', 'D', 'F'];
-let game, lineups = [], meta, view = 'lineups', mapFilter = '', draft = null, placing = 'stand', busy = false;
+const CHANGE_TYPES = [['agent', 'Agent'], ['weapon', 'Weapon'], ['map', 'Map'], ['other', 'Other']];
+const MAP_STATUS = [['fixes', 'Small fixes'], ['rework', 'Reworked'], ['in', 'Back in comp'], ['out', 'Out of comp']];
+const WEAPONS = ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Sheriff', 'Stinger', 'Spectre', 'Bucky', 'Judge', 'Bulldog', 'Guardian', 'Phantom', 'Vandal', 'Marshal', 'Outlaw', 'Operator', 'Ares', 'Odin', 'Warden'];
+const REPORTS_TO_CHECK = 3;
+let game, lineups = [], patch, reports = {}, view = 'lineups', mapFilter = '', draft = null, placing = 'stand', busy = false;
 
 async function call(path, options = {}) {
   const res = await fetch(path, { credentials: 'same-origin', ...options });
@@ -70,7 +73,7 @@ function frame(inner) {
     <div class="admin-top">
       <h1>Admin</h1>
       <div class="right">
-        <div class="seg" role="group"><button type="button" data-view="lineups" aria-pressed="${view === 'lineups'}">Lineups</button><button type="button" data-view="tiers" aria-pressed="${view === 'tiers'}">Tier list</button></div>
+        <div class="seg" role="group"><button type="button" data-view="lineups" aria-pressed="${view === 'lineups'}">Lineups</button><button type="button" data-view="patch" aria-pressed="${view === 'patch'}">Patch notes</button><button type="button" data-view="check" aria-pressed="${view === 'check'}">To check${toCheck().length ? ` <span class="count">${toCheck().length}</span>` : ''}</button></div>
         <button type="button" class="pill" id="logout">Log out</button>
       </div>
     </div>
@@ -93,7 +96,7 @@ function showList() {
         const a = findAgent(game, l.agent);
         return `<div class="admin-row">
           <img class="agent-face" src="${a ? a.icon : ''}" alt="">
-          <span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${esc(l.agent)} · ${esc(l.ability)} · ${esc(l.type)} · ${esc(l.side)} · ${esc(l.map)} · ${esc(l.added || '')}${l.clip ? '' : ' · no clip'}</span></span>
+          <span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${esc(l.agent)} · ${esc(l.ability)} · ${esc(l.type)} · ${esc(l.side)} · ${esc(l.map)} · ${esc(l.added || '')}${l.clip ? '' : ' · no clip'}${l.hidden ? '<span class="flag-tag out">Hidden</span>' : flagTag(patchFlag(patch, l), patch)}</span></span>
           <span class="acts"><a class="pill" href="/lineup/?id=${encodeURIComponent(l.id)}" target="_blank">View</a><button type="button" class="pill" data-edit="${esc(l.id)}">Edit</button></span>
         </div>`;
       }).join('') : '<div class="empty"><strong>No lineups yet</strong>Click "New lineup" to add your first one.</div>'}
@@ -160,6 +163,7 @@ function showEditor() {
           <label class="field">Date added<input type="date" data-k="added" value="${esc(draft.added)}"></label>
           <label class="field">Link name<input data-k="id" maxlength="80" placeholder="made from the name" value="${esc(draft.id)}"></label>
         </div>
+        ${draft.originalId ? `<label class="check-line"><input type="checkbox" data-hidden${draft.hidden ? ' checked' : ''}> Hidden from everyone (marked broken)</label>` : ''}
         <p class="err" id="err"></p>
         <div class="save-bar">
           <button type="submit" class="btn green" id="save">Save and publish</button>
@@ -184,6 +188,8 @@ function readForm() {
     draft[el.dataset.k] = el.value;
   });
   form.querySelectorAll('[data-step]').forEach((el) => { draft.steps[+el.dataset.step] = el.value; });
+  const hid = form.querySelector('[data-hidden]');
+  if (hid) draft.hidden = hid.checked;
 }
 
 async function saveDraft() {
@@ -205,52 +211,126 @@ async function saveDraft() {
   busy = false;
 }
 
-/* ---------- tier list ---------- */
+/* ---------- patch notes ---------- */
 
-function showTiers() {
-  const mapNames = game.maps.map((m) => m.name);
-  frame(`
-    <div class="three">
-      <label class="field">Patch<input data-m="patch" placeholder="e.g. 12.01" value="${esc(meta.patch || '')}"></label>
-      <label class="field">Updated<input type="date" data-m="updated" value="${esc(meta.updated || '')}"></label>
-      <div class="field">New patch?<button type="button" class="btn ghost" id="roll" style="height:42px">Copy tiers into "last patch"</button></div>
-    </div>
-    <label class="field" style="margin-top:12px">Your take on the patch (one or two lines)<textarea data-m="take" maxlength="300">${esc(meta.take || '')}</textarea></label>
-    <div class="section"><h2>Maps in rotation (used by the daily quiz)</h2><div class="chips" id="pool">${mapNames.map((n) => `<button type="button" class="pill" data-pool="${esc(n)}" aria-pressed="${(meta.pool || []).includes(n)}">${esc(n)}</button>`).join('')}</div></div>
-    <div class="section"><h2>Patch changes</h2><div id="changes">${(meta.changes || []).map((c, i) => `
-      <div class="change-line" data-i="${i}"><input data-k="group" placeholder="Agent, weapon or map" value="${esc(c.group)}"><select data-k="tag">${options(['Buff', 'Nerf', 'Change'], c.tag)}</select><input data-k="text" placeholder="What changed" value="${esc(c.text)}"><button type="button" data-rm="${i}" aria-label="Remove">×</button></div>`).join('')}</div>
-      <button type="button" class="pill" id="add-change">Add a change</button></div>
-    <div class="section"><h2>Agents</h2>
-      <div class="tier-table">
-        <div class="tier-line tier-head"><span></span><span>Agent</span><span>Now</span><span>Last</span><span class="maps">Best maps</span><span class="why">Why</span></div>
-        ${meta.tiers.map((t, i) => {
-          const a = findAgent(game, t.agent);
-          return `<div class="tier-line" data-t="${i}">
-            <img src="${a ? a.icon : ''}" alt=""><span>${esc(t.agent)}</span>
-            <select data-k="tier">${options(TIER_KEYS, t.tier)}</select>
-            <select data-k="last">${options(TIER_KEYS, t.last, '–')}</select>
-            <span class="maps">${mapNames.map((n) => `<button type="button" data-map="${esc(n)}" aria-pressed="${(t.maps || []).includes(n)}">${esc(n)}</button>`).join('')}</span>
-            <input class="why" data-k="why" maxlength="200" placeholder="Why they're here" value="${esc(t.why || '')}">
-          </div>`;
-        }).join('')}
-      </div>
-    </div>
-    <div class="sticky-save"><button type="button" class="btn green" id="save-meta">Save and publish</button><span class="err" id="err"></span></div>`);
+function affectedBy(c) {
+  if (!c.breaks) return [];
+  const maps = c.name.split(',').map((m) => m.trim());
+  return lineups.filter((l) => !l.hidden && l.checked !== patch.patch && !(l.added && patch.date && l.added >= patch.date) &&
+    (c.type === 'map' ? maps.includes(l.map) : c.type === 'agent' && c.name === l.agent && (!c.ability || c.ability === l.ability)));
 }
 
-function readTiers() {
-  document.querySelectorAll('[data-m]').forEach((el) => { meta[el.dataset.m] = el.value; });
-  meta.changes = [...document.querySelectorAll('.change-line')].map((row) => ({
-    group: row.querySelector('[data-k="group"]').value.trim(),
-    tag: row.querySelector('[data-k="tag"]').value,
-    text: row.querySelector('[data-k="text"]').value.trim()
-  }));
-  document.querySelectorAll('[data-t]').forEach((row) => {
-    const t = meta.tiers[+row.dataset.t];
-    t.tier = row.querySelector('[data-k="tier"]').value;
-    t.last = row.querySelector('[data-k="last"]').value;
-    t.why = row.querySelector('[data-k="why"]').value.trim();
+function changeRow(c, i) {
+  const agent = c.type === 'agent' ? findAgent(game, c.name) : null;
+  let name;
+  if (c.type === 'agent') name = `<select data-c="name">${options(game.agents.map((a) => a.name), c.name, 'Agent')}</select>`;
+  else if (c.type === 'weapon') name = `<input data-c="name" list="weapon-list" placeholder="Weapon" value="${esc(c.name)}">`;
+  else if (c.type === 'map') name = `<input data-c="name" list="map-list" placeholder="Map (commas for more)" value="${esc(c.name)}">`;
+  else name = `<input data-c="name" placeholder="e.g. Ranked, Assists" value="${esc(c.name)}">`;
+  const second = c.type === 'agent'
+    ? `<select data-c="ability"${agent ? '' : ' disabled'}>${options(agent ? agent.abilities.map((a) => a.name) : [], c.ability, 'Whole agent')}</select>`
+    : c.type === 'map' ? `<select data-c="status">${MAP_STATUS.map(([v, t]) => `<option value="${v}"${(c.status || 'fixes') === v ? ' selected' : ''}>${t}</option>`).join('')}</select>` : '<span></span>';
+  const hits = affectedBy(c).length;
+  const canBreak = c.type === 'agent' || c.type === 'map';
+  return `<div class="pc-row" data-i="${i}">
+    <select data-c="type">${CHANGE_TYPES.map(([v, t]) => `<option value="${v}"${c.type === v ? ' selected' : ''}>${t}</option>`).join('')}</select>
+    ${name}${second}
+    <input data-c="change" placeholder="What changed, in a few words" value="${esc(c.change)}">
+    <input data-c="before" placeholder="Before" value="${esc(c.before)}">
+    <input data-c="after" placeholder="After" value="${esc(c.after)}">
+    <select data-c="dir"><option value="1"${c.dir === 1 ? ' selected' : ''}>▲ Buff</option><option value="-1"${c.dir === -1 ? ' selected' : ''}>▼ Nerf</option><option value="0"${!c.dir ? ' selected' : ''}>Neither</option></select>
+    ${canBreak ? `<label class="breaks"><input type="checkbox" data-c="breaks"${c.breaks ? ' checked' : ''}><span>Could break lineups<em>${c.breaks ? (hits ? `Flags ${hits} lineup${hits === 1 ? '' : 's'}` : 'No lineups there yet') : 'Off'}</em></span></label>` : '<span></span>'}
+    <button type="button" class="rm" data-rm="${i}" aria-label="Remove this change">×</button>
+  </div>`;
+}
+
+function showPatch() {
+  const mapNames = game.maps.map((m) => m.name);
+  frame(`
+    <datalist id="weapon-list">${WEAPONS.map((w) => `<option value="${w}">`).join('')}</datalist>
+    <datalist id="map-list">${mapNames.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
+    <div class="patch-top">
+      <label class="field">Patch<input data-p="patch" placeholder="e.g. 13.12" value="${esc(patch.patch || '')}"></label>
+      <label class="field">Came out<input type="date" data-p="date" value="${esc(patch.date || '')}"></label>
+      <label class="field">Riot's notes link<input data-p="riot" placeholder="https://playvalorant.com/..." value="${esc(patch.riot || '')}"></label>
+      <div class="field">New patch?<button type="button" class="btn ghost" id="new-patch" style="height:42px">Start a new patch</button></div>
+    </div>
+    <div class="section"><h2>Maps in comp (used by the daily quiz)</h2><div class="chips" id="pool">${mapNames.map((n) => `<button type="button" class="pill" data-pool="${esc(n)}" aria-pressed="${(patch.pool || []).includes(n)}">${esc(n)}</button>`).join('')}</div></div>
+    <div class="section">
+      <h2>Changes</h2>
+      <p class="ed-hint" style="margin-bottom:12px">Keep it short. Tick "Could break lineups" for anything that moves where stuff lands, like projectile speed, bounces, walls or a map rework. Cooldowns, cost and damage don't.</p>
+      <div id="changes">${(patch.changes || []).map(changeRow).join('') || '<p class="muted" style="font-size:13px;margin-bottom:10px">No changes yet.</p>'}</div>
+      <div class="add-row">${CHANGE_TYPES.map(([v, t]) => `<button type="button" class="pill" data-add="${v}">+ ${t}</button>`).join('')}</div>
+    </div>
+    <div class="sticky-save"><button type="button" class="btn green" id="save-patch">Save and publish</button><a class="pill" href="/patch/" target="_blank">View page</a><span class="err" id="err"></span></div>`);
+}
+
+function readPatch() {
+  document.querySelectorAll('[data-p]').forEach((el) => { patch[el.dataset.p] = el.value.trim(); });
+  patch.changes = [...document.querySelectorAll('.pc-row')].map((row) => {
+    const get = (k) => row.querySelector(`[data-c="${k}"]`);
+    const val = (k) => (get(k) ? get(k).value.trim() : '');
+    const type = val('type');
+    return {
+      type,
+      name: val('name'),
+      ability: type === 'agent' ? val('ability') : '',
+      change: val('change'),
+      before: val('before'),
+      after: val('after'),
+      dir: Number(val('dir')) || 0,
+      status: type === 'map' ? val('status') || 'fixes' : '',
+      breaks: get('breaks') ? get('breaks').checked : false
+    };
   });
+}
+
+/* ---------- to check ---------- */
+
+function toCheck() {
+  if (!patch) return [];
+  return lineups.filter((l) => !l.hidden && ((patchFlag(patch, l) || {}).kind === 'check' || (reports[l.id] || 0) >= REPORTS_TO_CHECK));
+}
+
+function showCheck() {
+  const list = toCheck();
+  const hidden = lineups.filter((l) => l.hidden);
+  frame(`
+    <p class="ed-hint" style="margin-bottom:16px">Test these in-game. Until you mark them, players see "Check after patch ${esc(patch.patch || '')}" on them.</p>
+    <div class="check-grid">
+      ${list.length ? list.map((l) => {
+        const a = findAgent(game, l.agent);
+        const f = patchFlag(patch, l);
+        const why = f && f.kind === 'check' ? f.why : '';
+        const rep = reports[l.id] || 0;
+        return `<div class="check-card">
+          <div class="cc-head"><img class="agent-face" src="${a ? a.icon : ''}" alt=""><span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${esc(l.agent)} · ${esc(l.ability)} · ${esc(l.map)}</span></span><a class="pill" href="/lineup/?id=${encodeURIComponent(l.id)}" target="_blank">View</a></div>
+          ${why ? `<span class="why">Patch ${esc(patch.patch)}: ${esc(why)}</span>` : ''}
+          ${rep ? `<span class="why">${rep} player${rep === 1 ? '' : 's'} said it didn't work</span>` : ''}
+          <div class="cc-btns"><button type="button" class="btn green" data-works="${esc(l.id)}">Still works</button><button type="button" class="btn ghost" data-broken="${esc(l.id)}">Broken, hide it</button></div>
+        </div>`;
+      }).join('') : '<div class="empty"><strong>Nothing to check</strong>All good. Lineups show up here when a patch change could break them, or when a few players say one didn\'t work.</div>'}
+    </div>
+    ${hidden.length ? `<div class="section"><h2>Hidden (marked broken)</h2><p class="ed-hint" style="margin-bottom:8px">Nobody else can see these. Re-record the clip, then untick "Hidden" in the editor to bring one back.</p>
+      <div class="admin-list">${hidden.map((l) => `<div class="admin-row"><span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${esc(l.agent)} · ${esc(l.map)}</span></span><span class="acts"><button type="button" class="pill" data-edit="${esc(l.id)}">Edit</button></span></div>`).join('')}</div></div>` : ''}`);
+}
+
+async function markChecked(id, works) {
+  try {
+    const { lineup } = await call(`/api/lineups/${encodeURIComponent(id)}/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ works }) });
+    lineups = lineups.map((x) => (x.id === id ? lineup : x));
+    delete reports[id];
+    toast(works ? 'Marked as working' : 'Hidden from everyone');
+    showCheck();
+  } catch (err) {
+    toast(err.message);
+  }
+}
+
+function render() {
+  if (view === 'patch') showPatch();
+  else if (view === 'check') showCheck();
+  else showList();
 }
 
 /* ---------- events ---------- */
@@ -259,9 +339,10 @@ root.addEventListener('click', async (e) => {
   const t = e.target;
   const viewBtn = t.closest('[data-view]');
   if (viewBtn) {
-    if (view === 'tiers') readTiers();
+    if (view === 'patch') readPatch();
     view = viewBtn.dataset.view;
-    view === 'lineups' ? showList() : showTiers();
+    draft = null;
+    render();
     return;
   }
   if (t.closest('#logout')) {
@@ -275,6 +356,7 @@ root.addEventListener('click', async (e) => {
   const edit = t.closest('[data-edit]');
   if (edit) {
     const l = lineups.find((x) => x.id === edit.dataset.edit);
+    view = 'lineups';
     draft = JSON.parse(JSON.stringify({ ...blankLineup(), ...l, originalId: l.id }));
     draft.images = { stand: '', aim: '', land: '', ...(l.images || {}) };
     placing = 'stand';
@@ -311,51 +393,71 @@ root.addEventListener('click', async (e) => {
     return;
   }
 
-  // tiers
+  // patch notes
   const pool = t.closest('[data-pool]');
   if (pool) {
     const n = pool.dataset.pool;
-    meta.pool = (meta.pool || []).includes(n) ? meta.pool.filter((x) => x !== n) : [...(meta.pool || []), n];
-    pool.setAttribute('aria-pressed', String(meta.pool.includes(n)));
+    patch.pool = (patch.pool || []).includes(n) ? patch.pool.filter((x) => x !== n) : [...(patch.pool || []), n];
+    pool.setAttribute('aria-pressed', String(patch.pool.includes(n)));
     return;
   }
-  const mapBtn = t.closest('.tier-line [data-map]');
-  if (mapBtn) {
-    const tier = meta.tiers[+mapBtn.closest('[data-t]').dataset.t];
-    const n = mapBtn.dataset.map;
-    tier.maps = (tier.maps || []).includes(n) ? tier.maps.filter((x) => x !== n) : [...(tier.maps || []), n].slice(-3);
-    readTiers();
-    showTiers();
+  const add = t.closest('[data-add]');
+  if (add) {
+    readPatch();
+    const type = add.dataset.add;
+    patch.changes.push({ type, name: '', ability: '', change: '', before: '', after: '', dir: type === 'map' || type === 'other' ? 0 : 1, status: type === 'map' ? 'fixes' : '', breaks: type === 'map' });
+    showPatch();
+    const rows = document.querySelectorAll('.pc-row');
+    const last = rows[rows.length - 1];
+    if (last) last.querySelector('[data-c="name"]').focus();
     return;
   }
-  if (t.closest('#add-change')) { readTiers(); meta.changes.push({ group: '', tag: 'Buff', text: '' }); showTiers(); return; }
   const rm = t.closest('[data-rm]');
-  if (rm) { readTiers(); meta.changes.splice(+rm.dataset.rm, 1); showTiers(); return; }
-  if (t.closest('#roll')) {
-    if (!confirm('Copy every agent\'s current tier into "last patch"? Do this when a new patch starts, before you move anyone.')) return;
-    readTiers();
-    meta.tiers.forEach((x) => { x.last = x.tier; });
-    showTiers();
+  if (rm) { readPatch(); patch.changes.splice(+rm.dataset.rm, 1); showPatch(); return; }
+  if (t.closest('#new-patch')) {
+    if (!confirm('Start a new patch? This clears the changes list. The maps in comp stay.')) return;
+    readPatch();
+    patch = { patch: '', date: todayKey(), riot: '', pool: patch.pool || [], changes: [] };
+    showPatch();
     return;
   }
-  if (t.closest('#save-meta')) {
-    readTiers();
-    meta.changes = meta.changes.filter((c) => c.group || c.text);
-    const order = (x) => TIER_KEYS.indexOf(x.tier);
-    meta.tiers.sort((a, b) => order(a) - order(b) || a.agent.localeCompare(b.agent));
+  if (t.closest('#save-patch')) {
+    readPatch();
     try {
-      await call('/api/meta', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(meta) });
-      toast('Tier list saved. It\'s live.');
-      showTiers();
+      const res = await call('/api/patch', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
+      patch = res.patch;
+      toast('Patch notes saved. They\'re live.');
+      showPatch();
     } catch (err) {
       document.getElementById('err').textContent = err.message;
     }
+    return;
+  }
+
+  // to check
+  const works = t.closest('[data-works]');
+  if (works) { markChecked(works.dataset.works, true); return; }
+  const broken = t.closest('[data-broken]');
+  if (broken) {
+    if (!confirm('Hide this lineup from everyone until you fix it?')) return;
+    markChecked(broken.dataset.broken, false);
   }
 });
 
 root.addEventListener('change', async (e) => {
   const t = e.target;
   if (t.id === 'map-filter') { mapFilter = t.value; showList(); return; }
+  if (view === 'patch' && t.dataset.c && ['type', 'name', 'ability', 'breaks', 'status'].includes(t.dataset.c)) {
+    readPatch();
+    const row = t.closest('.pc-row');
+    if (t.dataset.c === 'type') {
+      const c = patch.changes[+row.dataset.i];
+      c.name = ''; c.ability = ''; c.status = c.type === 'map' ? 'fixes' : ''; c.breaks = c.type === 'map';
+    }
+    if (t.dataset.c === 'name') patch.changes[+row.dataset.i].ability = '';
+    showPatch();
+    return;
+  }
   if (!draft) return;
   if (t.dataset.k === 'agent') { readForm(); draft.ability = ''; showEditor(); return; }
   if (t.dataset.k === 'map') { readForm(); showEditor(); return; }
@@ -522,8 +624,10 @@ async function start() {
     showLogin(me.ready);
     return;
   }
-  [game, lineups, meta] = await Promise.all([loadGame(), loadData('lineups'), loadData('meta')]);
-  view === 'lineups' ? showList() : showTiers();
+  [game, lineups, patch, reports] = await Promise.all([loadGame(), loadData('lineups'), loadData('patch'), loadData('reports')]);
+  patch = patch || { patch: '', date: todayKey(), riot: '', pool: [], changes: [] };
+  patch.changes = patch.changes || [];
+  render();
 }
 
 start();

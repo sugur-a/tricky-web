@@ -1,7 +1,8 @@
 const ICONS = {
   home: 'M4 11l8-7 8 7v9h-5v-6h-6v6H4z',
   lineups: 'M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3zM9 3v15M15 6v15',
-  meta: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
+  patch: 'M6 3h9l4 4v14H6zM15 3v4h4M9 12h7M9 16h5',
+  warn: 'M12 3L2 20h20zM12 10v4M12 17v.5',
   quiz: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .8-1 1.5V14M12 17v.5',
   practice: 'M4 6h16v12H4zM8 10h8M8 14h5',
   crosshairs: 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16zM12 2v5M12 17v5M2 12h5M17 12h5',
@@ -12,14 +13,14 @@ const ICONS = {
 const NAV = [
   ['home', 'Home', '/'],
   ['lineups', 'Lineups', '/lineups/'],
-  ['meta', 'Meta', '/meta/'],
+  ['patch', 'Patch notes', '/patch/'],
   ['quiz', 'Quiz', '/quiz/'],
   ['practice', 'Practice', '/practice/'],
   ['crosshairs', 'Crosshairs', '/crosshairs/'],
   ['pro', 'Pro', '/pro/']
 ];
 
-const TABS = [['home', 'Home', '/'], ['lineups', 'Lineups', '/lineups/'], ['meta', 'Meta', '/meta/'], ['quiz', 'Quiz', '/quiz/'], ['more', 'More', '/more/']];
+const TABS = [['home', 'Home', '/'], ['lineups', 'Lineups', '/lineups/'], ['patch', 'Patch', '/patch/'], ['quiz', 'Quiz', '/quiz/'], ['more', 'More', '/more/']];
 
 const LOGO = '<svg viewBox="0 0 100 100" aria-hidden="true"><path d="M50 10 L88 32 L88 68 L50 90 L12 68 L12 32 Z" fill="#52D88A"/><path d="M32 32 L68 32 M50 32 L50 72" fill="none" stroke="#0B0C0E" stroke-width="11" stroke-linecap="square"/></svg>';
 
@@ -138,12 +139,34 @@ function findMap(game, name) {
   return game.maps.find((m) => m.name === name);
 }
 
-function lineupRow(l, game) {
+// Does this patch change something that could move where this lineup lands?
+// Returns null, or { kind: 'check' | 'out', why }.
+function patchFlag(patch, l) {
+  if (!patch || !l) return null;
+  const maps = (c) => c.name.split(',').map((m) => m.trim());
+  const changes = patch.changes || [];
+  if (changes.some((c) => c.type === 'map' && c.status === 'out' && maps(c).includes(l.map))) return { kind: 'out', why: `${l.map} is out of comp this patch` };
+  if (l.checked === patch.patch || (l.added && patch.date && l.added >= patch.date)) return null;
+  const hit = changes.find((c) => c.breaks && (
+    (c.type === 'agent' && c.name === l.agent && (!c.ability || c.ability === l.ability)) ||
+    (c.type === 'map' && maps(c).includes(l.map))
+  ));
+  if (!hit) return null;
+  const what = hit.type === 'map' ? `${l.map}: ${hit.change.charAt(0).toLowerCase() + hit.change.slice(1)}` : `${hit.name} ${hit.ability ? hit.ability + ' ' : ''}changed: ${hit.change.charAt(0).toLowerCase() + hit.change.slice(1)}`;
+  return { kind: 'check', why: what };
+}
+
+function flagTag(flag, patch) {
+  if (!flag) return '';
+  return flag.kind === 'out' ? '<span class="flag-tag out">Out of comp</span>' : `<span class="flag-tag">Check after ${esc(patch.patch)}</span>`;
+}
+
+function lineupRow(l, game, patch) {
   const agent = findAgent(game, l.agent);
   const ability = agent && agent.abilities.find((a) => a.name === l.ability);
   return `<a class="lu-row" href="/lineup/?id=${encodeURIComponent(l.id)}">
     <img class="agent-face" src="${agent ? agent.icon : ''}" alt="">
-    <span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${ability ? `<img src="${ability.icon}" alt="">` : ''}${esc(l.type)} · ${esc(l.side)} · ${esc(l.map)}</span></span>
+    <span class="lu-text"><span class="lu-title">${esc(l.title)}</span><span class="lu-meta">${ability ? `<img src="${ability.icon}" alt="">` : ''}${esc(l.type)} · ${esc(l.side)} · ${esc(l.map)}${flagTag(patchFlag(patch, l), patch)}</span></span>
   </a>`;
 }
 

@@ -67,3 +67,31 @@
 }
 .drop-on { outline: 2px dashed var(--green); outline-offset: 4px; }
 .slot .pic.drop-on, .clip-box.drop-on { background: var(--green-bg); }
+
+.seg .count { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; height: 18px; margin-left: 4px; padding: 0 5px; border-radius: 9px; background: var(--orange); color: var(--bg); font-size: 11px; font-weight: 700; }
+.patch-top { display: grid; grid-template-columns: 120px 170px minmax(0, 1fr) 190px; gap: 12px; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pc-row { display: grid; grid-template-columns: 96px 150px 130px minmax(160px, 1fr) 84px 84px 104px 170px 28px; gap: 8px; align-items: center; padding: 8px 10px; margin-bottom: 6px; border-radius: 12px; background: var(--panel); }
+.pc-row input, .pc-row select { height: 36px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 13px; min-width: 0; }
+.pc-row .breaks { display: flex; align-items: center; gap: 8px; font-size: 12px; cursor: pointer; }
+.pc-row .breaks input { width: 16px; height: 16px; accent-color: var(--orange); }
+.pc-row .breaks span { display: flex; flex-direction: column; }
+.pc-row .breaks em { font-style: normal; font-size: 11px; color: var(--orange); }
+.pc-row .rm { border: 0; background: none; color: var(--orange); font-size: 18px; cursor: pointer; }
+.add-row { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.check-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.check-grid .empty { grid-column: 1 / -1; }
+.check-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 14px; background: var(--panel); }
+.cc-head { display: flex; align-items: center; gap: 12px; }
+.cc-head .lu-text { flex: 1; min-width: 0; }
+.check-card .why { font-size: 12px; color: var(--orange); }
+.cc-btns { display: flex; gap: 8px; }
+.cc-btns .btn { flex: 1; height: 40px; font-size: 13px; }
+.check-line { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--text-2); }
+@media (max-width: 1300px) {
+  .pc-row { grid-template-columns: 96px 1fr 1fr 28px; }
+  .pc-row [data-c="change"] { grid-column: 1 / -1; }
+}
+@media (max-width: 860px) {
+  .patch-top { grid-template-columns: 1fr 1fr; }
+}
