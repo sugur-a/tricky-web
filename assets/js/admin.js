@@ -5,7 +5,7 @@ const CHANGE_TYPES = [['agent', 'Agent'], ['weapon', 'Weapon'], ['map', 'Map'], 
 const MAP_STATUS = [['fixes', 'Small fixes'], ['rework', 'Reworked'], ['in', 'Back in comp'], ['out', 'Out of comp']];
 const WEAPONS = ['Classic', 'Shorty', 'Frenzy', 'Ghost', 'Sheriff', 'Stinger', 'Spectre', 'Bucky', 'Judge', 'Bulldog', 'Guardian', 'Phantom', 'Vandal', 'Marshal', 'Outlaw', 'Operator', 'Ares', 'Odin', 'Warden'];
 const REPORTS_TO_CHECK = 3;
-let game, lineups = [], patch, reports = {}, view = 'lineups', mapFilter = '', draft = null, placing = 'stand', busy = false;
+let game, lineups = [], patch, reports = {}, patchDraft = null, draftLoaded = false, view = 'lineups', mapFilter = '', draft = null, placing = 'stand', busy = false;
 
 async function call(path, options = {}) {
   const res = await fetch(path, { credentials: 'same-origin', ...options });
@@ -246,7 +246,14 @@ function changeRow(c, i) {
 
 function showPatch() {
   const mapNames = game.maps.map((m) => m.name);
+  const banner = patchDraft && !draftLoaded
+    ? `<div class="draft-banner"><div><strong>Patch ${esc(patchDraft.patch)} draft from Riot is ready</strong><span>${patchDraft.changes.length} changes picked up from <a href="${esc(patchDraft.riot)}" target="_blank" rel="noopener">Riot's notes</a>. Load it, check every line, then Save and publish.</span></div><button type="button" class="btn green" id="load-draft">Load draft</button><button type="button" class="pill" id="dismiss-draft">Dismiss</button></div>`
+    : draftLoaded
+      ? `<div class="draft-banner loaded"><div><strong>Draft loaded, nothing is live yet</strong><span>Check every line against <a href="${esc(patch.riot)}" target="_blank" rel="noopener">Riot's notes</a>. Delete the boring ones, fix buff or nerf, check the "Could break lineups" ticks. Then Save and publish.</span></div></div>`
+      : '';
   frame(`
+    ${banner}
+    <div class="check-riot"><button type="button" class="pill" id="check-riot">Check Riot for a new patch</button><span class="muted" id="riot-line">This also runs by itself every 3 hours.</span></div>
     <datalist id="weapon-list">${WEAPONS.map((w) => `<option value="${w}">`).join('')}</datalist>
     <datalist id="map-list">${mapNames.map((m) => `<option value="${esc(m)}">`).join('')}</datalist>
     <div class="patch-top">
@@ -421,11 +428,43 @@ root.addEventListener('click', async (e) => {
     showPatch();
     return;
   }
+  if (t.closest('#load-draft')) {
+    patch = JSON.parse(JSON.stringify({ ...patchDraft, changes: patchDraft.changes || [] }));
+    delete patch.found;
+    draftLoaded = true;
+    showPatch();
+    return;
+  }
+  if (t.closest('#dismiss-draft')) {
+    if (!confirm(`Dismiss the ${patchDraft.patch} draft? It won't come back unless you press "Check Riot".`)) return;
+    await call('/api/patch/draft', { method: 'DELETE' }).catch(() => {});
+    patchDraft = null;
+    showPatch();
+    return;
+  }
+  if (t.closest('#check-riot')) {
+    readPatch();
+    const btn = t.closest('#check-riot');
+    btn.disabled = true;
+    document.getElementById('riot-line').textContent = 'Checking Riot\'s site...';
+    try {
+      const res = await call('/api/patch/check', { method: 'POST' });
+      if (res.draft) { patchDraft = res.draft; draftLoaded = false; }
+      showPatch();
+      document.getElementById('riot-line').textContent = res.message;
+    } catch (err) {
+      btn.disabled = false;
+      document.getElementById('riot-line').textContent = err.message;
+    }
+    return;
+  }
   if (t.closest('#save-patch')) {
     readPatch();
     try {
       const res = await call('/api/patch', { method: 'PUT', headers: { 'content-type': 'application/json' }, body: JSON.stringify(patch) });
       patch = res.patch;
+      if (patchDraft && patchDraft.patch === patch.patch) patchDraft = null;
+      draftLoaded = false;
       toast('Patch notes saved. They\'re live.');
       showPatch();
     } catch (err) {
@@ -624,7 +663,7 @@ async function start() {
     showLogin(me.ready);
     return;
   }
-  [game, lineups, patch, reports] = await Promise.all([loadGame(), loadData('lineups'), loadData('patch'), loadData('reports')]);
+  [game, lineups, patch, reports, patchDraft] = await Promise.all([loadGame(), loadData('lineups'), loadData('patch'), loadData('reports'), loadData('patch/draft')]);
   patch = patch || { patch: '', date: todayKey(), riot: '', pool: [], changes: [] };
   patch.changes = patch.changes || [];
   render();

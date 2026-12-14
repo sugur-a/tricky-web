@@ -1,3 +1,6 @@
+import { EmailMessage } from 'cloudflare:email';
+import { RIOT_LIST, latestPatch, parsePatch } from './riot.js';
+
 // Server side of tricky.gg. Static pages come from ASSETS; this handles
 // the admin login, saving lineups and patch notes, lineup reports and uploaded media.
 
@@ -116,6 +119,63 @@ function cleanPatch(input) {
   return { patch: p };
 }
 
+// Looks at Riot's patch notes list. If there's a patch we haven't published or drafted, make a draft.
+async function checkRiot(env, force = false) {
+  const headers = { 'user-agent': 'Mozilla/5.0 (compatible; tricky.gg patch notes)', accept: 'text/html' };
+  const list = await fetch(RIOT_LIST, { headers });
+  if (!list.ok) return { status: 'riot-down', message: `Riot's site answered ${list.status}.` };
+  const latest = latestPatch(await list.text());
+  if (!latest) return { status: 'not-found', message: "Couldn't find any patch notes on Riot's site." };
+
+  const current = (await env.STORE.get('patch', 'json')) || (await (await env.ASSETS.fetch('https://tricky.gg/data/patch.json')).json().catch(() => null));
+  const draft = await env.STORE.get('patchDraft', 'json');
+  const skipped = await env.STORE.get('patchSkip');
+  if (!force) {
+    if (current && current.patch === latest.version) return { status: 'up-to-date', message: `Patch ${latest.version} is already published.` };
+    if (draft && draft.patch === latest.version) return { status: 'drafted', message: `There's already a draft for ${latest.version}.`, draft };
+    if (skipped === latest.version) return { status: 'skipped', message: `You dismissed the ${latest.version} draft.` };
+  }
+
+  const page = await fetch(latest.url, { headers });
+  if (!page.ok) return { status: 'riot-down', message: `Riot's ${latest.version} page answered ${page.status}.` };
+  const game = await (await env.ASSETS.fetch('https://tricky.gg/data/game.json')).json();
+  const parsed = parsePatch(await page.text(), game, (current && current.pool) || []);
+  const next = { ...parsed, patch: parsed.patch || latest.version, riot: latest.url, found: new Date().toISOString() };
+  await env.STORE.put('patchDraft', JSON.stringify(next));
+  const isNew = !draft || draft.patch !== next.patch;
+  if (isNew) await emailDraft(env, next).catch(() => {});
+  return { status: 'new-draft', message: `Made a draft for ${next.patch} with ${next.changes.length} changes.`, draft: next };
+}
+
+// Only works once Email Routing is on for tricky.gg and the MAIL binding is added in wrangler.jsonc.
+async function emailDraft(env, draft) {
+  if (!env.MAIL || !env.MAIL_TO) return;
+  const from = env.MAIL_FROM || 'patches@tricky.gg';
+  const counts = ['agent', 'weapon', 'map', 'other'].map((t) => [t, draft.changes.filter((c) => c.type === t).length]).filter(([, n]) => n);
+  const body = [
+    `Riot put out patch ${draft.patch} and there's a draft waiting for you.`,
+    '',
+    counts.map(([t, n]) => `${n} ${t} change${n === 1 ? '' : 's'}`).join(', ') || 'No changes picked up, have a look.',
+    '',
+    'Check it, fix anything that looks off, then publish:',
+    'https://tricky.gg/admin/',
+    '',
+    `Riot's notes: ${draft.riot}`
+  ].join('\r\n');
+  const raw = [
+    `From: Tricky <${from}>`,
+    `To: ${env.MAIL_TO}`,
+    `Subject: Patch ${draft.patch} draft is ready`,
+    `Message-ID: <${crypto.randomUUID()}@tricky.gg>`,
+    `Date: ${new Date().toUTCString()}`,
+    'MIME-Version: 1.0',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    body
+  ].join('\r\n');
+  await env.MAIL.send(new EmailMessage(from, env.MAIL_TO, raw));
+}
+
 async function getLineups(env, request) {
   return (await readStored(env, 'lineups', '/data/lineups.json', request)) || [];
 }
@@ -212,7 +272,22 @@ async function api(request, env, url) {
     const { patch, error } = cleanPatch(body);
     if (error) return fail(error);
     await env.STORE.put('patch', JSON.stringify(patch));
+    const draft = await env.STORE.get('patchDraft', 'json');
+    if (draft && draft.patch === patch.patch) await env.STORE.delete('patchDraft');
     return json({ ok: true, patch });
+  }
+
+  if (path === '/api/patch/draft' && method === 'GET') {
+    return json(await env.STORE.get('patchDraft', 'json'));
+  }
+  if (path === '/api/patch/draft' && method === 'DELETE') {
+    const draft = await env.STORE.get('patchDraft', 'json');
+    if (draft) await env.STORE.put('patchSkip', draft.patch);
+    await env.STORE.delete('patchDraft');
+    return json({ ok: true });
+  }
+  if (path === '/api/patch/check' && method === 'POST') {
+    return json(await checkRiot(env, true));
   }
 
   if (path === '/api/reports' && method === 'GET') {
@@ -300,6 +375,10 @@ async function media(request, env, url, ctx) {
 }
 
 export default {
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(checkRiot(env).catch(() => {}));
+  },
+
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname.startsWith('/api/')) {

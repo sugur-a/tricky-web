@@ -95,3 +95,10 @@
 @media (max-width: 860px) {
   .patch-top { grid-template-columns: 1fr 1fr; }
 }
+.draft-banner { display: flex; align-items: center; gap: 12px; padding: 14px 16px; margin-bottom: 14px; border-radius: 14px; background: var(--green-bg); flex-wrap: wrap; }
+.draft-banner div { flex: 1; min-width: 240px; display: flex; flex-direction: column; gap: 3px; font-size: 13px; color: var(--text-2); }
+.draft-banner strong { font-size: 15px; color: var(--green); }
+.draft-banner.loaded { background: #2a1e12; }
+.draft-banner.loaded strong { color: var(--orange); }
+.draft-banner .btn { height: 40px; }
+.check-riot { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; font-size: 12px; flex-wrap: wrap; }
